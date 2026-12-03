@@ -116,7 +116,8 @@ def revision_view(request, pk):
     items_data = [_serialize_item(item) for item in items]
 
     if revision.status == RevisionAttributes.STATUS_OPEN:
-        products_data = list(Product.objects.values(
+        # Services have no stock to count (Product.is_service).
+        products_data = list(Product.objects.filter(is_service=False).values(
             'id', 'internal_code', 'name', 'delivery_price', 'sell_price', 'unit_type', 'tax_group__rate'
         ))
         barcodes_data = list(Barcode.objects.values('code', 'product_id', 'is_scale_code'))

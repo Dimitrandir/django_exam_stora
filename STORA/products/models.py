@@ -250,6 +250,19 @@ class Product(models.Model):
             'instead of its own quantity (e.g. a cappuccino made from milk + coffee).'
         ),
     )
+    # A service (a pool package, a lesson, a birthday party) has no stock of
+    # its own and is never delivered. It is stored as a recipe as well
+    # (is_recipe=True, set in save()), so every place that already keeps
+    # recipes out of stock -- sales, deliveries, orders, stock reports --
+    # keeps services out the same way; and like a recipe it can hold other
+    # products ("ingredients") that its sale takes off the shelf.
+    is_service = models.BooleanField(
+        default=False, blank=True, verbose_name=_('Service (no stock)'),
+        help_text=_(
+            'A service has no stock and no delivery price (e.g. a pool pass or a lesson). '
+            'You can still add products it uses -- they are taken off stock when it is sold.'
+        ),
+    )
     # Set once the historical-sales backfill has run for this recipe (see
     # STORA.sales.tasks.backfill_recipe_ingredient_stock) so it only ever
     # runs once, even if the recipe is saved again later.
@@ -266,6 +279,13 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        if self.is_service:
+            self.is_recipe = True
+            if kwargs.get('update_fields') is not None and 'is_service' in kwargs['update_fields']:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {'is_recipe'}
+        super().save(*args, **kwargs)
 
     def recalculate_ingredient_cost(self):
         """A recipe product is never itself delivered, so `delivery_price`
@@ -290,6 +310,7 @@ class Product(models.Model):
 # (each of those is its own set of rows, not a simple field edit).
 PRODUCT_TRACKED_FIELDS = [
     'internal_code', 'name', 'unit_type', 'delivery_price', 'sell_price', 'category', 'tax_group', 'is_recipe',
+    'is_service',
 ]
 
 

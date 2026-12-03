@@ -133,6 +133,7 @@ class ProductListView(LoginRequiredMixin, StaffPermissionRequiredMixin, ListView
                 'tax_group': product.tax_group.name if product.tax_group else '',
                 'unit_type': product.unit_type,
                 'is_recipe': product.is_recipe,
+                'is_service': product.is_service,
                 'show_on_pos': product.show_on_pos,
                 'is_archived': product.is_archived,
                 'quantity': float(product.quantity),

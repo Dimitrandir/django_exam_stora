@@ -874,6 +874,7 @@ class ImportPackagesTests(TestCase):
         self.assertEqual((group.product.sell_price, group.product.category.name, group.instructor_service.name),
                          (Decimal('90.00'), 'Посещения', 'Инструктор 07'))
         self.assertTrue(group.product.show_on_pos)
+        self.assertTrue(group.product.is_service and group.product.is_recipe)
         service = AccessPackage.objects.get(kind=AccessPackage.SERVICE)
         self.assertEqual(service.instructor_service.mist_price_list_id, 28116726)
         self.assertEqual(Product.objects.count(), 2)

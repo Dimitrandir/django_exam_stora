@@ -19,7 +19,7 @@ class ProductForms(forms.ModelForm):
         # Suppliers are managed entirely through ProductSupplierFormSet.
         fields = [
             'internal_code', 'name', 'unit_type', 'delivery_price', 'sell_price', 'category', 'tax_group',
-            'quantity', 'is_recipe', 'show_on_pos',
+            'quantity', 'is_service', 'is_recipe', 'show_on_pos',
         ]
 
         labels = {

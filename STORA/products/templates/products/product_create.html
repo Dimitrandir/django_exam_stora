@@ -88,7 +88,21 @@
                     {{ form.category.errors }}
                 </div>
 
-                <div class="field field--checkbox">
+                <div class="field field--checkbox" id="service-checkbox-row">
+                    {{ form.is_service }}
+                    <div class="field__body">
+                        <span class="field__label-row">
+                            <label for="{{ form.is_service.id_for_label }}">{{ form.is_service.label }}</label>
+                            <span class="popup-tip">
+                                <button type="button" class="popup-tip__trigger" aria-label="Explanation">?</button>
+                                <span class="popup-tip__bubble">{{ form.is_service.help_text }}</span>
+                            </span>
+                        </span>
+                        {{ form.is_service.errors }}
+                    </div>
+                </div>
+
+                <div class="field field--checkbox" id="recipe-checkbox-row">
                     {{ form.is_recipe }}
                     <div class="field__body">
                         <span class="field__label-row">
@@ -161,7 +175,7 @@
                     {{ form.tax_group.errors }}
                 </div>
 
-                <div class="field field--money">
+                <div class="field field--money" id="delivery-price-field">
                     {{ form.delivery_price.label_tag }}
                     {{ form.delivery_price }}
                     <span id="delivery-price-recipe-hint" class="field__hint" style="display:none;">{% translate "Auto-calculated from ingredient costs." %}</span>
@@ -272,9 +286,21 @@
 
     (function () {
         var checkbox = document.getElementById('id_is_recipe');
+        var service = document.getElementById('id_is_service');
         var section = document.getElementById('recipe-section');
-        function sync() { section.style.display = checkbox.checked ? '' : 'none'; }
+        var recipeRow = document.getElementById('recipe-checkbox-row');
+        // A service is always "made of" other products (maybe none): the recipe
+        // box is implied, and stock / delivery price do not apply to it.
+        var hideForService = ['quantity-field', 'delivery-price-field'].map(function (id) { return document.getElementById(id); })
+            .filter(Boolean);
+        function sync() {
+            var isService = service.checked;
+            recipeRow.style.display = isService ? 'none' : '';
+            section.style.display = (checkbox.checked || isService) ? '' : 'none';
+            hideForService.forEach(function (el) { el.style.display = isService ? 'none' : ''; });
+        }
         checkbox.addEventListener('change', sync);
+        service.addEventListener('change', sync);
         sync();
     })();
 

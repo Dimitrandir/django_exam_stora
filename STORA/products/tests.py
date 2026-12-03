@@ -2462,3 +2462,36 @@ class ProductChangeLogTests(TestCase):
         self.assertEqual(change_rows[0]['old_value'], 'Original Name')
         self.assertEqual(change_rows[0]['new_value'], 'Visible In History')
         self.assertEqual(change_rows[0]['changed_by'], str(self.manager))
+
+
+class ServiceProductTests(TestCase):
+    """A service (e.g. a pool pass with a trainer) has no stock of its own;
+    it works like a recipe, so products it uses come off the shelf."""
+
+    def test_service_is_always_a_recipe(self):
+        product = Product.objects.create(internal_code='S000001', name='Pool pass', sell_price=90, is_service=True)
+        self.assertTrue(Product.objects.get(pk=product.pk).is_recipe)
+        product.is_recipe = False
+        product.save(update_fields=['is_service', 'is_recipe'])
+        self.assertTrue(Product.objects.get(pk=product.pk).is_recipe)
+
+    def test_selling_a_service_takes_only_its_ingredients(self):
+        from STORA.sales.models import adjust_stock_for_sale
+        towel = Product.objects.create(internal_code='S000002', name='Towel', sell_price=1, quantity=Decimal('10'))
+        lesson = Product.objects.create(internal_code='S000003', name='Lesson', sell_price=12, is_service=True)
+        RecipeIngredient.objects.create(recipe=lesson, ingredient=towel, quantity=Decimal('1'))
+        with transaction.atomic():
+            adjust_stock_for_sale(lesson, Decimal('2'))
+        towel.refresh_from_db()
+        lesson.refresh_from_db()
+        self.assertEqual((towel.quantity, lesson.quantity), (Decimal('8'), Decimal('0')))
+
+    def test_revision_does_not_offer_services(self):
+        manager = Employee.objects.create_user(username='svc_mgr', password='pass12345', role=Employee.MANAGER)
+        Product.objects.create(internal_code='S000004', name='Pool pass', sell_price=90, is_service=True)
+        Product.objects.create(internal_code='S000005', name='Towel', sell_price=1)
+        revision = RevisionAttributes.objects.create(started_by=manager)
+        self.client.force_login(manager)
+        response = self.client.get(reverse('revision_view', kwargs={'pk': revision.pk}))
+        names = [p['name'] for p in response.context['products_data']]
+        self.assertEqual(names, ['Towel'])

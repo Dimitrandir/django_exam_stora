@@ -69,6 +69,8 @@ class Command(BaseCommand):
             product.category = product.category or category
             product.tax_group = product.tax_group or tax_group
             product.show_on_pos = True
+            # A card is a service: no stock, no delivery (Product.is_service).
+            product.is_service = True
             product.save()
             AccessPackage.objects.update_or_create(
                 mist_price_list_id=item['mist_price_list_id'],

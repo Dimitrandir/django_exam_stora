@@ -135,6 +135,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var v = Number(cell.getValue());
         if (isNaN(v)) return '';
         var row = cell.getRow().getData();
+        // A service has no stock of its own (see Product.is_service).
+        if (row.is_service) return '—';
         return row.unit_type === 'weight' ? v.toFixed(2) : Math.round(v);
     }
 
@@ -345,6 +347,11 @@ document.addEventListener('DOMContentLoaded', function () {
         {title: '{% translate "Sold By" %}', field: 'unit_type', width: 130, formatter: unitTypeFormatter},
         {
             title: '{% translate "Recipe" %}', field: 'is_recipe', width: 90,
+            formatter: function (cell) { return cell.getValue() ? '{% translate "Yes" %}' : '{% translate "No" %}'; },
+            visible: false,
+        },
+        {
+            title: '{% translate "Service" %}', field: 'is_service', width: 90,
             formatter: function (cell) { return cell.getValue() ? '{% translate "Yes" %}' : '{% translate "No" %}'; },
             visible: false,
         },
