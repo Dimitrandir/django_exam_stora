@@ -8,6 +8,9 @@ checking an instructor (that one is services.check_instructor):
 - Renew: sell the same package again for the next period. That is a normal
   sale at the register (STORA.access.cards), so here only the offer is built:
   which package, which card, from when.
+- Add a trainer: the same hand-over to the register, with an instructor
+  service package onto a card whose pass runs now (written next to the
+  pass, see cards.write_service).
 
 Every write is checked again against MISTd right before it happens, the way
 check_instructor does it, and leaves a CardChange row (who and when).
@@ -72,8 +75,22 @@ def card_actions(overview, today):
             'name': (overview['card'] or {}).get('name') or '', 'from': start.isoformat(),
             'to': (start + timedelta(days=max(package.days, 1) - 1)).isoformat(),
         }
+    # A trainer onto a pass that runs now (a coached pass already has one).
+    trainers = []
+    if pass_['status'] == 'active':
+        for svc in (AccessPackage.objects.filter(kind=AccessPackage.SERVICE, is_active=True, product__isnull=False)
+                    .select_related('product')):
+            trainers.append({
+                'name': svc.name, 'price': svc.product.sell_price,
+                'json': json.dumps({
+                    'product': svc.product_id, 'package': svc.name, 'code': overview['code'],
+                    'name': (overview['card'] or {}).get('name') or '', 'from': today.isoformat(),
+                    'to': (today + timedelta(days=max(svc.days, 1) - 1)).isoformat(),
+                }, ensure_ascii=False),
+            })
     return {
         'entity_id': pass_['entity_id'],
+        'trainers': trainers,
         'pass_id': pass_['id'],
         'service': pass_['service'],
         'ends': end_day,

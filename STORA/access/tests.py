@@ -1030,6 +1030,20 @@ class CardActionsTests(TestCase):
             'product': self.package.product_id, 'package': 'КОРЕКЦИЯ 08', 'code': 'ABC123', 'name': 'ТЕСТ ТРЕНЬОР',
             'from': '2027-01-02', 'to': '2027-02-05'})
 
+    def test_trainer_offers_on_a_running_pass_only(self):
+        coach = InstructorService.objects.create(mist_price_list_id=28116726, name='Инструктор')
+        svc = AccessPackage.objects.create(
+            name='Инструктор', kind=AccessPackage.SERVICE, mist_price_list_id=28116726, instructor_service=coach,
+            product=Product.objects.create(internal_code='K2811', name='Инструктор', sell_price=Decimal('12.00')))
+        actions = card_actions(card_overview('ABC123', NOW, client=FakeMist(coached_card_tables())), NOW.date())
+        offer, = actions['trainers']
+        self.assertEqual((offer['name'], offer['price']), ('Инструктор', Decimal('12.00')))
+        self.assertEqual(json.loads(offer['json']), {
+            'product': svc.product_id, 'package': 'Инструктор', 'code': 'ABC123', 'name': 'ТЕСТ ТРЕНЬОР',
+            'from': NOW.date().isoformat(), 'to': NOW.date().isoformat()})
+        locked = card_actions(card_overview('ABC123', NOW, client=FakeMist(locked_card_tables())), NOW.date())
+        self.assertEqual(locked['trainers'], [])
+
     def test_staff_entry_takes_one_visit_and_counts_today(self):
         mist = FakeMist(coached_card_tables())
         change = staff_entry('abc123', 401, self.user, NOW, client=mist)

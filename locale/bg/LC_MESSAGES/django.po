@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: STORA\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 22:33+0000\n"
+"POT-Creation-Date: 2026-12-03 22:40+0000\n"
 "PO-Revision-Date: 2026-10-02 00:00+0000\n"
 "Language-Team: Bulgarian\n"
 "Language: bg\n"
@@ -14,33 +14,33 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: STORA/access/card_actions.py:55 STORA/access/card_actions.py:147
+#: STORA/access/card_actions.py:58 STORA/access/card_actions.py:164
 msgid "The pass is not valid now."
 msgstr "Пропускът не е валиден в момента."
 
-#: STORA/access/card_actions.py:56 STORA/access/card_actions.py:146
+#: STORA/access/card_actions.py:59 STORA/access/card_actions.py:163
 msgid "Check the instructor first."
 msgstr "Първо отбележи инструктора."
 
-#: STORA/access/card_actions.py:58 STORA/access/card_actions.py:150
+#: STORA/access/card_actions.py:61 STORA/access/card_actions.py:167
 #: STORA/access/services.py:307 STORA/access/services.py:363
 msgid "The pass has no visits left."
 msgstr "Пропускът няма оставащи посещения."
 
-#: STORA/access/card_actions.py:60 STORA/access/card_actions.py:153
+#: STORA/access/card_actions.py:63 STORA/access/card_actions.py:170
 msgid "No more entries are allowed today."
 msgstr "За днес не са позволени повече влизания."
 
-#: STORA/access/card_actions.py:97
+#: STORA/access/card_actions.py:114
 msgid "The new end date cannot be in the past."
 msgstr "Новата крайна дата не може да е в миналото."
 
-#: STORA/access/card_actions.py:102 STORA/access/card_actions.py:138
+#: STORA/access/card_actions.py:119 STORA/access/card_actions.py:155
 #, python-format
 msgid "This pass is not on card %(code)s."
 msgstr "Този пропуск не е на карта %(code)s."
 
-#: STORA/access/card_actions.py:105
+#: STORA/access/card_actions.py:122
 msgid "The card is cancelled."
 msgstr "Картата е анулирана."
 
@@ -245,7 +245,6 @@ msgid "instructor trainings per day"
 msgstr "тренировки с инструктор на ден"
 
 #: STORA/access/models.py:146
-
 msgid "trainer add-on"
 msgstr "добавка треньор"
 
@@ -253,15 +252,15 @@ msgstr "добавка треньор"
 msgid ""
 "Offer \"Add a trainer\" for this pass at the register (only for a pass "
 "without its own instructor)."
-msgstr "В касата предлага „Добави треньор“ за този пакет (само за пакет без собствен инструктор)."
+msgstr ""
+"В касата предлага „Добави треньор“ за този пакет (само за пакет без собствен "
+"инструктор)."
 
 #: STORA/access/models.py:149 STORA/access/models.py:194
-
 msgid "trainer add-on price"
 msgstr "цена на добавката треньор"
 
 #: STORA/access/models.py:150
-
 msgid "trainer add-on trainings"
 msgstr "тренировки с добавката треньор"
 
@@ -333,7 +332,7 @@ msgstr "продажби на карти"
 msgid "Extend"
 msgstr "Удължи"
 
-#: STORA/access/models.py:219 STORA/access/templates/access/card_check.html:103
+#: STORA/access/models.py:219 STORA/access/templates/access/card_check.html:107
 msgid "Staff entry"
 msgstr "Служебен вход"
 
@@ -366,7 +365,7 @@ msgid "Pass"
 msgstr "Пропуск"
 
 #: STORA/access/services.py:34
-#: STORA/access/templates/access/card_check.html:121
+#: STORA/access/templates/access/card_check.html:134
 msgid "Instructor"
 msgstr "Треньор"
 
@@ -522,8 +521,8 @@ msgstr "Програмата за четеца на бюрото не работ
 #: STORA/access/templates/access/card_check.html:4
 #: STORA/access/templates/access/card_check.html:16
 #: STORA/sales/templates/sales/sale_add.html:282
-#: STORA/sales/templates/sales/sale_add.html:515
-#: STORA/sales/templates/sales/sale_add.html:519 templates/base.html:108
+#: STORA/sales/templates/sales/sale_add.html:518
+#: STORA/sales/templates/sales/sale_add.html:522 templates/base.html:108
 msgid "Card check"
 msgstr "Проверка на карта"
 
@@ -545,7 +544,7 @@ msgid "Tap the card on the turnstile"
 msgstr "Допри картата до турникета"
 
 #: STORA/access/templates/access/card_check.html:34
-#: STORA/access/templates/access/card_check.html:233
+#: STORA/access/templates/access/card_check.html:255
 msgid "Desk reader ready: touch a card"
 msgstr "Четецът е готов: допри карта"
 
@@ -602,7 +601,7 @@ msgstr ""
 
 #: STORA/access/templates/access/card_check.html:74 STORA/sales/models.py:17
 #: STORA/sales/templates/sales/sale_add.html:311
-#: STORA/sales/templates/sales/sale_add.html:461
+#: STORA/sales/templates/sales/sale_add.html:469
 msgid "Card"
 msgstr "Карта"
 
@@ -631,15 +630,20 @@ msgstr "Действия с картата"
 msgid "Renew"
 msgstr "Поднови"
 
-#: STORA/access/templates/access/card_check.html:105
+#: STORA/access/templates/access/card_check.html:100
+#: STORA/sales/templates/sales/sale_add.html:466
+msgid "Add a trainer"
+msgstr "Добави треньор"
+
+#: STORA/access/templates/access/card_check.html:109
 msgid "Staff entry:"
 msgstr "Служебен вход:"
 
-#: STORA/access/templates/access/card_check.html:112
+#: STORA/access/templates/access/card_check.html:116
 msgid "New end date"
 msgstr "Нова крайна дата"
 
-#: STORA/access/templates/access/card_check.html:115
+#: STORA/access/templates/access/card_check.html:119
 #: STORA/accounts/templates/accounts/company_profile_edit.html:14
 #: STORA/deliveries/templates/deliveries/document_type_form.html:17
 #: STORA/deliveries/templates/deliveries/scrap_reason_form.html:17
@@ -652,108 +656,108 @@ msgstr "Нова крайна дата"
 msgid "Save"
 msgstr "Запази"
 
-#: STORA/access/templates/access/card_check.html:124
+#: STORA/access/templates/access/card_check.html:137
 #, python-format
 msgid "%(left)s of %(bought)s trainings left"
 msgstr "остават %(left)s от %(bought)s тренировки"
 
-#: STORA/access/templates/access/card_check.html:125
+#: STORA/access/templates/access/card_check.html:138
 #, python-format
 msgid "today %(left)s of %(per_day)s"
 msgstr "днес %(left)s от %(per_day)s"
 
-#: STORA/access/templates/access/card_check.html:130
+#: STORA/access/templates/access/card_check.html:143
 msgid "Tap the trainer to check them in:"
 msgstr "Докосни треньора, за да го отбележиш:"
 
-#: STORA/access/templates/access/card_check.html:153
-#: STORA/access/templates/access/card_check.html:348
-#: STORA/access/templates/access/card_check.html:349
+#: STORA/access/templates/access/card_check.html:166
+#: STORA/access/templates/access/card_check.html:370
+#: STORA/access/templates/access/card_check.html:371
 #: STORA/products/templates/products/product_history.html:4
 msgid "History"
 msgstr "История"
 
-#: STORA/access/templates/access/card_check.html:192
+#: STORA/access/templates/access/card_check.html:205
 msgid "Take one visit off this card without passing the turnstile?"
 msgstr "Да сваля ли едно посещение от картата, без да минава през турникета?"
 
-#: STORA/access/templates/access/card_check.html:268
+#: STORA/access/templates/access/card_check.html:290
 msgid "Waiting for the card at T1..."
 msgstr "Чакам картата на Т1..."
 
-#: STORA/access/templates/access/card_check.html:273
+#: STORA/access/templates/access/card_check.html:295
 msgid "No card was tapped. Try again."
 msgstr "Не е допряна карта. Опитай пак."
 
-#: STORA/access/templates/access/card_check.html:282
-#: STORA/sales/templates/sales/sale_add.html:933
+#: STORA/access/templates/access/card_check.html:304
+#: STORA/sales/templates/sales/sale_add.html:936
 msgid "The turnstile program is not answering."
 msgstr "Програмата на турникетите не отговаря."
 
-#: STORA/access/templates/access/card_check.html:298
-#: STORA/access/templates/access/card_check.html:302
+#: STORA/access/templates/access/card_check.html:320
+#: STORA/access/templates/access/card_check.html:324
 msgid "of"
 msgstr "от"
 
-#: STORA/access/templates/access/card_check.html:302
+#: STORA/access/templates/access/card_check.html:324
 msgid "no limit"
 msgstr "без лимит"
 
-#: STORA/access/templates/access/card_check.html:310 STORA/orders/models.py:62
+#: STORA/access/templates/access/card_check.html:332 STORA/orders/models.py:62
 #: STORA/orders/templates/orders/order_list.html:76
 #: STORA/pricelists/templates/pricelists/price_list_list.html:52
 #: STORA/revisions/templates/revisions/revision_list.html:33
 msgid "Status"
 msgstr "Статус"
 
-#: STORA/access/templates/access/card_check.html:311
+#: STORA/access/templates/access/card_check.html:333
 msgid "Kind"
 msgstr "Вид"
 
-#: STORA/access/templates/access/card_check.html:312
-#: STORA/access/templates/access/card_check.html:343
+#: STORA/access/templates/access/card_check.html:334
+#: STORA/access/templates/access/card_check.html:365
 #: STORA/products/templates/products/products_list.html:354
 msgid "Service"
 msgstr "Услуга"
 
-#: STORA/access/templates/access/card_check.html:313
+#: STORA/access/templates/access/card_check.html:335
 #: STORA/sales/templates/sales/fiscal_reports.html:76
-#: STORA/sales/templates/sales/sale_add.html:477
+#: STORA/sales/templates/sales/sale_add.html:485
 msgid "From"
 msgstr "От"
 
-#: STORA/access/templates/access/card_check.html:314
+#: STORA/access/templates/access/card_check.html:336
 #: STORA/sales/templates/sales/fiscal_reports.html:80
-#: STORA/sales/templates/sales/sale_add.html:481
+#: STORA/sales/templates/sales/sale_add.html:489
 msgid "To"
 msgstr "До"
 
-#: STORA/access/templates/access/card_check.html:315
+#: STORA/access/templates/access/card_check.html:337
 msgid "Visits left"
 msgstr "Остават посещения"
 
-#: STORA/access/templates/access/card_check.html:316
+#: STORA/access/templates/access/card_check.html:338
 msgid "Left today"
 msgstr "Остават днес"
 
-#: STORA/access/templates/access/card_check.html:317
+#: STORA/access/templates/access/card_check.html:339
 #: STORA/deliveries/templates/deliveries/_delivery_items_table.html:137
 msgid "Type"
 msgstr "Вид"
 
-#: STORA/access/templates/access/card_check.html:318
+#: STORA/access/templates/access/card_check.html:340
 msgid "No rights on this card."
 msgstr "Няма права на тази карта."
 
-#: STORA/access/templates/access/card_check.html:321
+#: STORA/access/templates/access/card_check.html:343
 msgid "Rights on the card"
 msgstr "Права на картата"
 
-#: STORA/access/templates/access/card_check.html:322
+#: STORA/access/templates/access/card_check.html:344
 msgid "Rights"
 msgstr "Права"
 
-#: STORA/access/templates/access/card_check.html:339
+#: STORA/access/templates/access/card_check.html:361
 #: STORA/orders/templates/orders/order_list.html:72
 #: STORA/products/templates/products/product_history.html:47
 #: STORA/products/templates/products/product_history.html:80
@@ -764,7 +768,7 @@ msgstr "Права"
 msgid "Date"
 msgstr "Дата"
 
-#: STORA/access/templates/access/card_check.html:340
+#: STORA/access/templates/access/card_check.html:362
 #: STORA/deliveries/templates/deliveries/deliveries_list.html:19
 #: STORA/reports/templates/reports/sales_report.html:86
 #: STORA/sales/templates/sales/refund_find.html:69
@@ -772,20 +776,20 @@ msgstr "Дата"
 msgid "Time"
 msgstr "Час"
 
-#: STORA/access/templates/access/card_check.html:341
+#: STORA/access/templates/access/card_check.html:363
 #: STORA/products/templates/products/product_history.html:48
 msgid "Event"
 msgstr "Събитие"
 
-#: STORA/access/templates/access/card_check.html:342
+#: STORA/access/templates/access/card_check.html:364
 msgid "Details"
 msgstr "Подробности"
 
-#: STORA/access/templates/access/card_check.html:344
+#: STORA/access/templates/access/card_check.html:366
 msgid "Turnstile"
 msgstr "Турникет"
 
-#: STORA/access/templates/access/card_check.html:345
+#: STORA/access/templates/access/card_check.html:367
 msgid "Nothing has happened with this card yet."
 msgstr "С тази карта още нищо не се е случвало."
 
@@ -1087,7 +1091,10 @@ msgid ""
 "A card package can offer a trainer: tick \"Add a trainer\" in the card "
 "window and the line becomes \"MULTISPORT + trainer\" with the trainer's "
 "price added. One line on the receipt."
-msgstr "Пакет може да предлага треньор: цъкаш „Добави треньор“ в прозореца на картата и редът става „MULTISPORT + треньор“, с добавена цената на треньора. На бележката е един ред."
+msgstr ""
+"Пакет може да предлага треньор: цъкаш „Добави треньор“ в прозореца на "
+"картата и редът става „MULTISPORT + треньор“, с добавена цената на треньора. "
+"На бележката е един ред."
 
 #: STORA/core/whats_new.py:29
 msgid ""
@@ -1678,7 +1685,7 @@ msgstr "Зареди доставка от заявка"
 #: STORA/sales/templates/sales/sale_add.html:299
 #: STORA/sales/templates/sales/sale_add.html:405
 #: STORA/sales/templates/sales/sale_add.html:458
-#: STORA/sales/templates/sales/sale_add.html:516 templates/base.html:41
+#: STORA/sales/templates/sales/sale_add.html:519 templates/base.html:41
 msgid "Close"
 msgstr "Затвори"
 
@@ -1720,7 +1727,7 @@ msgstr "Изтегли празен шаблон"
 #: STORA/sales/templates/sales/sale_add.html:244
 #: STORA/sales/templates/sales/sale_add.html:382
 #: STORA/sales/templates/sales/sale_add.html:438
-#: STORA/sales/templates/sales/sale_add.html:498
+#: STORA/sales/templates/sales/sale_add.html:501
 msgid "Cancel"
 msgstr "Отказ"
 
@@ -1809,14 +1816,14 @@ msgstr "цъкни за свързване"
 #: STORA/deliveries/templates/deliveries/_delivery_items_table.html:530
 #: STORA/products/forms.py:105
 #: STORA/products/templates/products/products_list.html:129
-#: STORA/sales/templates/sales/sale_add.html:837
+#: STORA/sales/templates/sales/sale_add.html:840
 msgid "kg"
 msgstr "кг"
 
 #: STORA/deliveries/templates/deliveries/_delivery_items_table.html:530
 #: STORA/products/forms.py:105
 #: STORA/products/templates/products/products_list.html:129
-#: STORA/sales/templates/sales/sale_add.html:837
+#: STORA/sales/templates/sales/sale_add.html:840
 msgid "pcs"
 msgstr "бр."
 
@@ -1866,9 +1873,9 @@ msgstr "Код"
 #: STORA/revisions/templates/revisions/revision_detail.html:200
 #: STORA/revisions/templates/revisions/revision_details.html:87
 #: STORA/revisions/templates/revisions/revision_list.html:32
-#: STORA/sales/templates/sales/sale_add.html:472
-#: STORA/sales/templates/sales/sale_add.html:979
-#: STORA/sales/templates/sales/sale_add.html:1202
+#: STORA/sales/templates/sales/sale_add.html:480
+#: STORA/sales/templates/sales/sale_add.html:982
+#: STORA/sales/templates/sales/sale_add.html:1205
 msgid "Name"
 msgstr "Име"
 
@@ -1878,7 +1885,7 @@ msgstr "Мярка"
 
 #: STORA/deliveries/templates/deliveries/_delivery_items_table.html:925
 #: STORA/deliveries/templates/deliveries/delivery_details.html:112
-#: STORA/sales/templates/sales/sale_add.html:1237
+#: STORA/sales/templates/sales/sale_add.html:1240
 msgid "Qty"
 msgstr "К-во"
 
@@ -1927,8 +1934,8 @@ msgstr "Все още няма добавени продукти в тази д�
 
 #: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1052
 #: STORA/revisions/templates/revisions/revision_detail.html:257
-#: STORA/sales/templates/sales/sale_add.html:1418
-#: STORA/sales/templates/sales/sale_add.html:1458
+#: STORA/sales/templates/sales/sale_add.html:1421
+#: STORA/sales/templates/sales/sale_add.html:1461
 msgid "Select a line first (tap its row)."
 msgstr "Първо избери ред (цъкни върху него)."
 
@@ -2123,7 +2130,7 @@ msgstr "Нов доставчик"
 #: STORA/deliveries/templates/deliveries/delivery_edit.html:109
 #: STORA/products/models.py:273
 #: STORA/reports/templates/reports/dashboard.html:46
-#: STORA/sales/templates/sales/sale_add.html:2339 templates/base.html:79
+#: STORA/sales/templates/sales/sale_add.html:2342 templates/base.html:79
 #: templates/base.html:274 templates/index.html:46
 msgid "Products"
 msgstr "Продукти"
@@ -2145,7 +2152,7 @@ msgid "Cancel this delivery? Everything entered so far will be discarded."
 msgstr "Отказ от тази доставка? Всичко въведено досега ще бъде изгубено."
 
 #: STORA/deliveries/templates/deliveries/delivery_add.html:342
-#: STORA/sales/templates/sales/sale_add.html:1141
+#: STORA/sales/templates/sales/sale_add.html:1144
 msgid ""
 "Connection trouble -- wait for the warning banner to disappear before "
 "saving, so nothing gets lost."
@@ -2258,7 +2265,7 @@ msgstr "Добави нов тип документ"
 #: STORA/products/templates/products/tax_group_list.html:24
 #: STORA/sales/templates/sales/sale_add.html:226
 #: STORA/sales/templates/sales/sale_add.html:278
-#: STORA/sales/templates/sales/sale_add.html:2403
+#: STORA/sales/templates/sales/sale_add.html:2406
 msgid "Edit"
 msgstr "Редакция"
 
@@ -3091,7 +3098,7 @@ msgid ""
 msgstr ""
 "Ако е отметнато, категорията се показва като бутон-папка на касовия екран."
 
-#: STORA/products/models.py:58 STORA/sales/templates/sales/sale_add.html:2330
+#: STORA/products/models.py:58 STORA/sales/templates/sales/sale_add.html:2333
 #: templates/base.html:84 templates/base.html:276
 msgid "Categories"
 msgstr "Категории"
@@ -3329,7 +3336,7 @@ msgid "+ Add another barcode"
 msgstr "+ Добави още баркод"
 
 #: STORA/products/templates/products/_popup_close.html:3
-#: STORA/sales/templates/sales/sale_add.html:2403
+#: STORA/sales/templates/sales/sale_add.html:2406
 msgid "Done"
 msgstr "Готово"
 
@@ -3666,7 +3673,7 @@ msgstr "Управление на атрибути"
 #: STORA/products/templates/products/product_create.html:166
 #: STORA/products/templates/products/product_edit.html:171
 #: STORA/sales/templates/sales/sale_add.html:414
-#: STORA/sales/templates/sales/sale_add.html:1244
+#: STORA/sales/templates/sales/sale_add.html:1247
 msgid "Price"
 msgstr "Цена"
 
@@ -4186,7 +4193,7 @@ msgstr "Няма избрани продукти."
 msgid "You do not have permission to do this."
 msgstr "Нямаш права за това действие."
 
-#: STORA/products/views.py:344 STORA/sales/templates/sales/sale_add.html:1609
+#: STORA/products/views.py:344 STORA/sales/templates/sales/sale_add.html:1612
 msgid "Enter a valid price."
 msgstr "Въведи валидна цена."
 
@@ -4922,7 +4929,7 @@ msgid "Could not remove:"
 msgstr "Не можа да бъде премахнато:"
 
 #: STORA/revisions/templates/revisions/revision_detail.html:613
-#: STORA/sales/templates/sales/sale_add.html:1913
+#: STORA/sales/templates/sales/sale_add.html:1916
 msgid "Product not found"
 msgstr "Продуктът не е намерен"
 
@@ -5508,7 +5515,7 @@ msgid "Drag to resize"
 msgstr "Влачи за преоразмеряване"
 
 #: STORA/sales/templates/sales/sale_add.html:220
-#: STORA/sales/templates/sales/sale_add.html:703
+#: STORA/sales/templates/sales/sale_add.html:706
 msgid "Hide shortcuts"
 msgstr "Скрий бързите бутони"
 
@@ -5557,137 +5564,132 @@ msgstr "Приключи"
 msgid "Edit Line"
 msgstr "Редакция на ред"
 
-#: STORA/sales/templates/sales/sale_add.html:464
+#: STORA/sales/templates/sales/sale_add.html:472
 msgid "Touch the card to the reader"
 msgstr "Допри картата до четеца"
 
-#: STORA/sales/templates/sales/sale_add.html:486
+#: STORA/sales/templates/sales/sale_add.html:494
 msgid "Package period"
 msgstr "Периодът на пакета"
 
-#: STORA/sales/templates/sales/sale_add.html:487
+#: STORA/sales/templates/sales/sale_add.html:495
 msgid "+7 days"
 msgstr "+7 дни"
 
-#: STORA/sales/templates/sales/sale_add.html:488
+#: STORA/sales/templates/sales/sale_add.html:496
 msgid "To the end of the month"
 msgstr "До края на месеца"
 
-#: STORA/sales/templates/sales/sale_add.html:492
-
-msgid "Add a trainer"
-msgstr "Добави треньор"
-
-#: STORA/sales/templates/sales/sale_add.html:499
+#: STORA/sales/templates/sales/sale_add.html:502
 msgid "Add to cart"
 msgstr "Добави в количката"
 
-#: STORA/sales/templates/sales/sale_add.html:697
-#: STORA/sales/templates/sales/sale_add.html:703
+#: STORA/sales/templates/sales/sale_add.html:700
+#: STORA/sales/templates/sales/sale_add.html:706
 msgid "Show shortcuts"
 msgstr "Покажи бързите бутони"
 
-#: STORA/sales/templates/sales/sale_add.html:842
+#: STORA/sales/templates/sales/sale_add.html:845
 msgid "invalid check digit"
 msgstr "невалидна контролна цифра"
 
-#: STORA/sales/templates/sales/sale_add.html:905
+#: STORA/sales/templates/sales/sale_add.html:908
 msgid "Reader ready"
 msgstr "Четецът е готов"
 
-#: STORA/sales/templates/sales/sale_add.html:920
+#: STORA/sales/templates/sales/sale_add.html:923
 msgid "Checking the card..."
 msgstr "Проверявам картата..."
 
-#: STORA/sales/templates/sales/sale_add.html:927
+#: STORA/sales/templates/sales/sale_add.html:930
 msgid "no running pass"
 msgstr "няма активен абонамент"
 
-#: STORA/sales/templates/sales/sale_add.html:927
+#: STORA/sales/templates/sales/sale_add.html:930
 msgid "New card, nothing on it yet."
 msgstr "Нова карта, още няма нищо на нея."
 
-#: STORA/sales/templates/sales/sale_add.html:931
+#: STORA/sales/templates/sales/sale_add.html:934
 msgid "Already on the card:"
 msgstr "Вече на картата:"
 
-#: STORA/sales/templates/sales/sale_add.html:932
+#: STORA/sales/templates/sales/sale_add.html:935
 msgid "to"
 msgstr "до"
 
-#: STORA/sales/templates/sales/sale_add.html:962
+#: STORA/sales/templates/sales/sale_add.html:965
 msgid "Touch the card to the reader or type its code."
 msgstr "Допри картата до четеца или напиши кода ѝ."
 
-#: STORA/sales/templates/sales/sale_add.html:963
+#: STORA/sales/templates/sales/sale_add.html:966
 msgid "This package needs the name of the card holder."
 msgstr "Този пакет изисква името на картодържателя."
 
-#: STORA/sales/templates/sales/sale_add.html:964
+#: STORA/sales/templates/sales/sale_add.html:967
 msgid "Check the period."
 msgstr "Провери периода."
 
-#: STORA/sales/templates/sales/sale_add.html:965
+#: STORA/sales/templates/sales/sale_add.html:968
 msgid "The period is already over."
 msgstr "Периодът вече е изтекъл."
 
-#: STORA/sales/templates/sales/sale_add.html:979
+#: STORA/sales/templates/sales/sale_add.html:982
 msgid "Name (optional)"
 msgstr "Име (по избор)"
 
-#: STORA/sales/templates/sales/sale_add.html:1178
+#: STORA/sales/templates/sales/sale_add.html:1181
 msgid "Scan or search a product above to start the sale."
 msgstr "Сканирай или потърси продукт отгоре, за да започнеш продажбата."
 
-#: STORA/sales/templates/sales/sale_add.html:1215
+#: STORA/sales/templates/sales/sale_add.html:1218
 msgid "Text size"
 msgstr "Размер на текста"
 
-#: STORA/sales/templates/sales/sale_add.html:1216
+#: STORA/sales/templates/sales/sale_add.html:1219
 msgid "Decrease text size"
 msgstr "Намали текста"
 
-#: STORA/sales/templates/sales/sale_add.html:1217
+#: STORA/sales/templates/sales/sale_add.html:1220
 msgid "Increase text size"
 msgstr "Увеличи текста"
 
-#: STORA/sales/templates/sales/sale_add.html:1254
+#: STORA/sales/templates/sales/sale_add.html:1257
 msgid "Sum"
 msgstr "Сума"
 
-#: STORA/sales/templates/sales/sale_add.html:1419
+#: STORA/sales/templates/sales/sale_add.html:1422
 msgid "Select exactly one line for this (several are selected)."
 msgstr "Избери точно един ред за това (в момента са избрани няколко)."
 
-#: STORA/sales/templates/sales/sale_add.html:1598
+#: STORA/sales/templates/sales/sale_add.html:1601
 msgid "Enter a quantity greater than 0."
 msgstr "Въведи количество, по-голямо от 0."
 
-#: STORA/sales/templates/sales/sale_add.html:1602
+#: STORA/sales/templates/sales/sale_add.html:1605
 msgid "A card line is always 1. Add the package again for another card."
 msgstr "Ред с карта е винаги 1. Добави пакета отново за друга карта."
 
-#: STORA/sales/templates/sales/sale_add.html:1623
+#: STORA/sales/templates/sales/sale_add.html:1626
 msgid "Are you sure you want to delete the whole bill?"
 msgstr "Сигурен ли си, че искаш да изтриеш цялата сметка?"
 
-#: STORA/sales/templates/sales/sale_add.html:2013 templates/base.html:44
+#: STORA/sales/templates/sales/sale_add.html:2016 templates/base.html:44
 msgid "Switch keyboard language"
 msgstr "Смени езика на клавиатурата"
 
-#: STORA/sales/templates/sales/sale_add.html:2024 templates/base.html:45
+#: STORA/sales/templates/sales/sale_add.html:2027 templates/base.html:45
 msgid "Space"
 msgstr "Интервал"
 
-#: STORA/sales/templates/sales/sale_add.html:2307
+#: STORA/sales/templates/sales/sale_add.html:2310
 msgid "Remove shortcut"
 msgstr "Премахни бързия бутон"
 
-#: STORA/sales/templates/sales/sale_add.html:2317
+#: STORA/sales/templates/sales/sale_add.html:2320
 msgid "+ Add shortcut"
 msgstr "+ Добави бърз бутон"
 
-#: STORA/sales/templates/sales/sale_add.html:2351
+#: STORA/sales/templates/sales/sale_add.html:2354
 msgid ""
 "Nothing left to pin -- flag more categories/products as „Show on POS screen“ "
 "first."
@@ -5695,27 +5697,27 @@ msgstr ""
 "Няма какво повече да се закачи -- първо маркирай още категории/продукти с "
 "„Показвай на касовия екран“."
 
-#: STORA/sales/templates/sales/sale_add.html:2380
+#: STORA/sales/templates/sales/sale_add.html:2383
 msgid "Could not add this shortcut."
 msgstr "Бързият бутон не можа да бъде добавен."
 
-#: STORA/sales/templates/sales/sale_add.html:2393
+#: STORA/sales/templates/sales/sale_add.html:2396
 msgid "Could not remove this shortcut."
 msgstr "Бързият бутон не можа да бъде премахнат."
 
-#: STORA/sales/templates/sales/sale_add.html:2530
+#: STORA/sales/templates/sales/sale_add.html:2533
 msgid "Add at least one product before completing the sale."
 msgstr "Добави поне един продукт, преди да приключиш продажбата."
 
-#: STORA/sales/templates/sales/sale_add.html:2540
+#: STORA/sales/templates/sales/sale_add.html:2543
 msgid "Choose a payment method."
 msgstr "Избери начин на плащане."
 
-#: STORA/sales/templates/sales/sale_add.html:2551
+#: STORA/sales/templates/sales/sale_add.html:2554
 msgid "Paid amount is less than the total."
 msgstr "Платената сума е по-малка от общата."
 
-#: STORA/sales/templates/sales/sale_add.html:2562
+#: STORA/sales/templates/sales/sale_add.html:2565
 msgid ""
 "Card amount must be more than 0 and less than the total for a mixed payment."
 msgstr ""

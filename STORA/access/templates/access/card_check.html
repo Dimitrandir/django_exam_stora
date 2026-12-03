@@ -95,6 +95,10 @@
                             <button type="button" class="pill-btn pill-btn--outline" id="card-renew-btn"
                                     data-renew="{{ actions.renew_json }}">{% translate "Renew" %}</button>
                         {% endif %}
+                        {% if actions.trainers %}
+                            <button type="button" class="pill-btn pill-btn--outline" id="card-trainer-toggle" aria-expanded="false"
+                                    aria-controls="card-trainer-list">{% translate "Add a trainer" %}</button>
+                        {% endif %}
                         <form method="post" action="{% url 'card_staff_entry' %}" class="card-actions__inline" id="card-staff-entry-form">
                             {% csrf_token %}
                             <input type="hidden" name="code" value="{{ overview.code }}">
@@ -114,6 +118,15 @@
                                min="{{ actions.min_date }}" value="{{ actions.ends_iso }}">
                         <button type="submit" class="pill-btn">{% translate "Save" %}</button>
                     </form>
+                    {% if actions.trainers %}
+                        <div class="card-trainers" id="card-trainer-list" hidden>
+                            {% for t in actions.trainers %}
+                                <button type="button" class="card-trainers__btn" data-renew="{{ t.json }}">
+                                    <span>{{ t.name }}</span><span class="card-trainers__price">{{ t.price }}</span>
+                                </button>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
                 </section>
             {% endif %}
 
@@ -191,10 +204,19 @@ document.getElementById('card-check-code').select();
     entry.addEventListener('submit', function (e) {
         if (!window.confirm('{% translate "Take one visit off this card without passing the turnstile?" %}')) { e.preventDefault(); }
     });
-    var renew = document.getElementById('card-renew-btn');
-    if (renew) {
-        renew.addEventListener('click', function () {
-            var data = JSON.parse(renew.dataset.renew);
+    var trainerToggle = document.getElementById('card-trainer-toggle');
+    if (trainerToggle) {
+        var trainerList = document.getElementById('card-trainer-list');
+        trainerToggle.addEventListener('click', function () {
+            trainerList.hidden = !trainerList.hidden;
+            trainerToggle.setAttribute('aria-expanded', trainerList.hidden ? 'false' : 'true');
+            trainerToggle.classList.toggle('is-active', !trainerList.hidden);
+        });
+    }
+    // "Renew" and each trainer: a package for this card into the register's cart.
+    document.querySelectorAll('[data-renew]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var data = JSON.parse(btn.dataset.renew);
             // Inside the register's window: hand it over without leaving the sale.
             if (window.parent !== window && typeof window.parent.storaRenewCard === 'function') {
                 window.parent.storaRenewCard(data);
@@ -202,7 +224,7 @@ document.getElementById('card-check-code').select();
                 window.location = '{% url "sale_add" %}?renew=' + encodeURIComponent(JSON.stringify(data));
             }
         });
-    }
+    });
 })();
 
 // One tap = one check: once a trainer is tapped, all trainer buttons lock

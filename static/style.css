@@ -4883,6 +4883,47 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
     display: none;
 }
 
+/* "Add a trainer" on Card check: one button per instructor service. */
+.card-trainers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+    padding: 0.75rem 1rem;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid #dfe5ec;
+    max-width: 760px;
+}
+
+.card-trainers[hidden] {
+    display: none;
+}
+
+.card-trainers__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 44px;
+    padding: 0.45rem 1rem;
+    border: 1px solid #c9d2dc;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    color: #1f2a30;
+    background: #fff;
+}
+
+.card-trainers__btn:hover,
+.card-trainers__btn:focus-visible {
+    border-color: var(--brand-green-deep);
+    color: var(--brand-green-deep);
+}
+
+.card-trainers__price {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
 .card-extend__label {
     font-weight: 600;
 }
