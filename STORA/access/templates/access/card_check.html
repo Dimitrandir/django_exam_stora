@@ -111,9 +111,7 @@
                         {% if embedded %}<input type="hidden" name="embed" value="1">{% endif %}
                         <label class="card-extend__label" for="card-extend-date">{% translate "New end date" %}</label>
                         <input type="date" name="new_to" id="card-extend-date" class="card-extend__date" required
-                               min="{{ actions.min_date }}" value="{{ actions.ends_iso }}" data-from="{{ actions.ends_iso|default:actions.min_date }}">
-                        <button type="button" class="card-line-chip" data-add-days="7">{% translate "+7 days" %}</button>
-                        <button type="button" class="card-line-chip" data-add-days="14">{% translate "+14 days" %}</button>
+                               min="{{ actions.min_date }}" value="{{ actions.ends_iso }}">
                         <button type="submit" class="pill-btn">{% translate "Save" %}</button>
                     </form>
                 </section>
@@ -176,7 +174,7 @@ document.getElementById('card-check-code').addEventListener('keydown', function 
 // After a check the code stays selected, so the next scan replaces it.
 document.getElementById('card-check-code').select();
 
-// Card actions: "Extend" opens a date box (a few quick +days), "Staff entry"
+// Card actions: "Extend" opens a date box, "Staff entry"
 // asks once, "Renew" puts the same package into the cash register's cart.
 (function () {
     var toggle = document.getElementById('card-extend-toggle');
@@ -188,14 +186,6 @@ document.getElementById('card-check-code').select();
         toggle.setAttribute('aria-expanded', form.hidden ? 'false' : 'true');
         toggle.classList.toggle('is-active', !form.hidden);
         if (!form.hidden) { dateInput.focus(); }
-    });
-    form.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-add-days]');
-        if (!btn) { return; }
-        var base = new Date((dateInput.value || dateInput.dataset.from) + 'T00:00:00');
-        base.setDate(base.getDate() + parseInt(btn.dataset.addDays, 10));
-        var iso = base.getFullYear() + '-' + String(base.getMonth() + 1).padStart(2, '0') + '-' + String(base.getDate()).padStart(2, '0');
-        dateInput.value = iso < dateInput.min ? dateInput.min : iso;
     });
     var entry = document.getElementById('card-staff-entry-form');
     entry.addEventListener('submit', function (e) {
