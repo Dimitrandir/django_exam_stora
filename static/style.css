@@ -4445,3 +4445,88 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
     color: var(--brand-blue-deep);
     font-weight: 600;
 }
+
+.card-check-summary--waiting .card-check-summary__verdict {
+    background: #b45309;
+}
+
+.card-tap-status {
+    color: #5b6670;
+}
+
+/* Instructor check: one panel per instructor right that can be checked now.
+   The trainer buttons are big on purpose -- they are tapped on a touch
+   screen, often while talking to the client. */
+.coach-panel {
+    border-radius: 20px;
+    background: #fff;
+    border-left: 6px solid var(--brand-blue-deep);
+    box-shadow: 0 2px 10px rgba(30, 60, 90, 0.08);
+    padding: 1rem 1.5rem 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.coach-panel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 1.25rem;
+}
+
+.coach-panel__service {
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.coach-panel__count {
+    color: #5b6670;
+    font-variant-numeric: tabular-nums;
+}
+
+.coach-panel__hint {
+    margin: 0.6rem 0 0.5rem;
+    color: #5b6670;
+}
+
+.coach-panel__reason {
+    margin: 0.6rem 0 0;
+    color: #8a4b08;
+    font-weight: 600;
+}
+
+.coach-panel__trainers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.coach-panel__form {
+    margin: 0;
+}
+
+.coach-btn {
+    min-height: 56px;
+    min-width: 170px;
+    padding: 0.6rem 1.4rem;
+    border-radius: 999px;
+    border: 2px solid var(--brand-blue-deep);
+    background: #fff;
+    color: var(--brand-blue-deep);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.coach-btn:hover,
+.coach-btn:focus-visible {
+    background: linear-gradient(135deg, var(--brand-cyan-mid), var(--brand-blue-deep));
+    color: #fff;
+}
+
+.coach-btn:focus-visible {
+    outline: 3px solid var(--brand-cyan-light);
+    outline-offset: 2px;
+}
+
+.card-history {
+    margin-top: 0.75rem;
+}

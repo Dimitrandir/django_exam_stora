@@ -280,6 +280,8 @@ FISCAL_DEBUG = os.environ.get('FISCAL_DEBUG', 'False') == 'True'
 # login. When the service is not running the Card check screen says so.
 MIST_API_URL = os.environ.get('MIST_API_URL', 'http://127.0.0.1:8989/client')
 MIST_API_TIMEOUT = float(os.environ.get('MIST_API_TIMEOUT', '5'))
+# The site number MISTd ends every row ID with (…6726 at the pilot pool).
+MIST_SITE_ID = int(os.environ.get('MIST_SITE_ID', '6726'))
 
 # Database backup (`manage.py backup_db`, see DEPLOYMENT.md section 8). Task
 # Scheduler runs the command often (every 15 min); the command itself decides

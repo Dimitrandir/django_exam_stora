@@ -14,9 +14,15 @@ database copies, see analysis/RACS_база_данни.md and RACS_рецепт�
 - AccessLog: every turnstile/desk event. EventWhat pass/deny/check/dec/...,
   PassingDir 0 = in, 1 = out, Destination = the SaleDocumentRows id used.
 """
+import json
+import socket
+from datetime import datetime, time
+
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
-from .mist import MistClient, TAG_CODE_RE, parse_more, timelog_to_datetime
+from .mist import MistClient, TAG_CODE_RE, datetime_to_timelog, parse_more, timelog_to_datetime
+from .models import InstructorCheck, InstructorService
 
 RIGHTS_LIMIT = 60
 HISTORY_LIMIT = 300
@@ -33,6 +39,7 @@ STATUS_LABELS = {
     'expired': _('Expired'),
     'used_up': _('Used up'),
     'cancelled': _('Cancelled'),
+    'locked': _('Waiting for an instructor'),
 }
 
 # Deny reasons MISTd writes into AccessLog.More. Unknown ones are shown as-is.
@@ -85,6 +92,23 @@ def tag_status(tag, entity, now):
     if (_int(tag.get('VisitCount')) or 0) <= 0:
         return 'used_up'
     return 'active'
+
+
+def is_locked_pass(tag, svc_tags, now):
+    """A pass STORA wrote "locked" for an instructor service: the pass itself
+    ended before today, but an instructor right of the same card is still
+    running. An instructor check opens it for the day (see check_instructor)."""
+    if tag.get('TagType') != 'rfid':
+        return False
+    valid_to = timelog_to_datetime(tag.get('ValidTo'))
+    if not valid_to or valid_to >= datetime.combine(now.date(), time.min):
+        return False
+    for svc in svc_tags:
+        if svc.get('PassingEntity') == tag.get('PassingEntity'):
+            svc_to = timelog_to_datetime(svc.get('ValidTo'))
+            if svc_to and svc_to >= now:
+                return True
+    return False
 
 
 def daily_left(tag, now):
@@ -163,11 +187,15 @@ def card_overview(code, now, client=None):
         row = sale_rows.get(_int(sale_row_id))
         return price_list.get(_int(row.get('PriceListID'))) if row else None
 
+    svc_tags = [t for t in tags if t.get('TagType') == 'svc']
     rights = []
     for tag in tags:
         entity = entities.get(_int(tag.get('PassingEntity')))
         service = service_of(tag.get('PriceListID')) or {}
         status = tag_status(tag, entity, now)
+        if status in ('expired', 'not_yet') and is_locked_pass(tag, svc_tags, now) and not (
+                entity and _int(entity.get('EntInvalid'))):
+            status = 'locked'
         per_day, left_today = daily_left(tag, now)
         rights.append({
             'id': _int(tag.get('ID')),
@@ -183,6 +211,8 @@ def card_overview(code, now, client=None):
             'left_today': left_today,
             'status': status,
             'status_label': str(STATUS_LABELS[status]),
+            'entity_id': _int(tag.get('PassingEntity')),
+            'price_list_id': _int(service.get('ID')),
         })
 
     history = []
@@ -225,10 +255,141 @@ def card_overview(code, now, client=None):
         if card:
             break
 
+    entry_rights = [r for r in rights if r['kind'] != 'svc']
+    coached = coached_rights(rights, now)
+    if any(r['status'] == 'active' for r in entry_rights):
+        verdict = 'ok'
+    elif any(r['status'] == 'locked' for r in entry_rights):
+        verdict = 'waiting'
+    else:
+        verdict = 'no'
     return {
         'code': code,
         'card': card,
         'rights': rights,
         'history': history,
-        'has_active': any(r['status'] == 'active' for r in rights),
+        'coached': coached,
+        'verdict': verdict,
+        'has_active': verdict == 'ok',
     }
+
+
+def coached_rights(rights, now):
+    """The instructor rights that can be checked now, each with its trainers
+    (from STORA -- see models.InstructorService) and, when a check is not
+    possible, the reason shown on the screen."""
+    services = {s.mist_price_list_id: s for s in InstructorService.objects.prefetch_related('trainers')}
+    result = []
+    for svc in rights:
+        if svc['kind'] != 'svc' or svc['status'] != 'active':
+            continue
+        passes = [r for r in rights if r['kind'] == 'rfid' and r['entity_id'] == svc['entity_id']]
+        pass_ = passes[0] if passes else None
+        service = services.get(svc['price_list_id'])
+        trainers = [{'id': t.pk, 'name': t.name} for t in service.trainers.all() if t.is_active] if service else []
+        reason = ''
+        if svc['per_day'] and svc['left_today'] == 0:
+            reason = _('The instructor was already checked as many times as allowed today.')
+        elif pass_ and pass_['left'] <= 0:
+            reason = _('The pass has no visits left.')
+        elif pass_ and pass_['status'] in ('expired', 'cancelled', 'not_yet'):
+            reason = _('The pass is not valid.')
+        elif not service:
+            reason = _('STORA does not know which trainers lead this service yet.')
+        elif not trainers:
+            reason = _('No active trainers are set for this service.')
+        result.append({
+            'svc_tag_id': svc['id'],
+            'service': svc['service'],
+            'left': svc['left'],
+            'bought': svc['bought'],
+            'per_day': svc['per_day'],
+            'left_today': svc['left_today'],
+            'pass_status': pass_['status'] if pass_ else '',
+            'trainers': trainers,
+            'reason': str(reason),
+        })
+    return result
+
+
+class CheckRefused(Exception):
+    """An instructor check that must not happen (shown to the cashier as is)."""
+
+
+def check_instructor(code, svc_tag_id, trainer, user, now, client=None):
+    """Instructor check, the way test 3 proved it on the live turnstile
+    (2026-12-03): a 'check' event in MISTd's AccessLog, one training taken off
+    the instructor right, and -- when the card's pass is locked (STORA writes
+    coached passes locked) -- the pass opened from now until the end of today,
+    never past the instructor right's own end date. A pass that is not locked
+    (cards from the old cashier) is left as it is.
+    Everything is checked again against MISTd right before writing, so a
+    double tap or a second desk cannot take off two trainings by mistake."""
+    client = client or MistClient()
+    code = (code or '').strip().upper()
+    svc = client.get('AccessTags', svc_tag_id)
+    if not svc or svc.get('TagType') != 'svc' or (svc.get('TagCode') or '').upper() != code:
+        raise CheckRefused(_('This instructor right is not on card %(code)s.') % {'code': code})
+
+    entity = client.get('PassingEntities', svc.get('PassingEntity'))
+    if tag_status(svc, entity, now) != 'active':
+        raise CheckRefused(_('The instructor right is not active (expired, used up or cancelled).'))
+    per_day, left_today = daily_left(svc, now)
+    if per_day and left_today == 0:
+        raise CheckRefused(_('The instructor was already checked as many times as allowed today.'))
+
+    sale_row = client.get('SaleDocumentRows', svc.get('PriceListID')) or {}
+    service = InstructorService.objects.filter(mist_price_list_id=_int(sale_row.get('PriceListID'))).first()
+    if not service or not service.trainers.filter(pk=trainer.pk, is_active=True).exists():
+        raise CheckRefused(_('%(trainer)s does not lead this service.') % {'trainer': trainer.name})
+
+    passes = client.query('AccessTags', f"TagCode='{code}' AND TagType='rfid' AND "
+                                        f"PassingEntity={_int(svc.get('PassingEntity'))} ORDER BY ID DESC LIMIT 1")
+    pass_ = passes[0] if passes else None
+    if pass_ and (_int(pass_.get('VisitCount')) or 0) <= 0:
+        raise CheckRefused(_('The pass has no visits left.'))
+
+    now_tl = datetime_to_timelog(now)
+    log_id = client.next_key()
+    client.insert('AccessLog', {
+        'ID': log_id, 'EventWhat': 'check', 'EventKind': 'svc', 'EventTime': now_tl, 'Location': '',
+        'NodeName': 'UI', 'SiteID': settings.MIST_SITE_ID, 'Computer': socket.gethostname(),
+        'TagCode': code, 'PassingEntity': str(_int(svc.get('PassingEntity'))), 'PassingDir': 0,
+        'Destination': str(_int(svc.get('PriceListID'))),
+        'More': json.dumps({'servant': {'code': trainer.code, 'fullname': trainer.name,
+                                        'id': str(trainer.mist_person_id or '')}}, ensure_ascii=False),
+    })
+    mark = timelog_to_datetime(svc.get('CirMark'))
+    used_today = (_int(svc.get('CirRem')) or 0) if mark and mark.date() == now.date() else 0
+    client.update('AccessTags', svc['ID'], {
+        'VisitCount': (_int(svc.get('VisitCount')) or 0) - 1, 'CirMark': now_tl, 'CirRem': used_today + 1})
+
+    unlocked = False
+    if pass_ and is_locked_pass(pass_, [svc], now):
+        day_end = datetime.combine(now.date(), time.max).replace(microsecond=0)
+        svc_to = timelog_to_datetime(svc.get('ValidTo')) or day_end
+        client.update('AccessTags', pass_['ID'], {
+            'ValidFrom': datetime_to_timelog(datetime.combine(now.date(), time.min)),
+            'ValidTo': datetime_to_timelog(min(day_end, svc_to)),
+        })
+        unlocked = True
+
+    return InstructorCheck.objects.create(
+        checked_by=user, card_code=code, trainer=trainer, trainer_name=trainer.name,
+        service=service, service_name=service.name, mist_log_id=log_id, svc_tag_id=_int(svc['ID']),
+        rfid_tag_id=_int(pass_['ID']) if pass_ else None, unlocked=unlocked,
+    )
+
+
+def last_tapped_card(after_id=None, client=None):
+    """For "Tap the card on the turnstile": without after_id, the newest
+    AccessLog id (the starting point); with it, the first card code read at a
+    turnstile after that id, or None yet."""
+    client = client or MistClient()
+    if after_id is None:
+        rows = client.query('AccessLog', '1 ORDER BY ID DESC LIMIT 1', select='ID')
+        return {'last_id': _int(rows[0].get('ID')) if rows else 0}
+    rows = client.query('AccessLog', f"ID>{int(after_id)} AND TagCode<>'' AND NodeName<>'UI' ORDER BY ID LIMIT 1",
+                        select='ID,TagCode')
+    code = (rows[0].get('TagCode') or '').upper() if rows else ''
+    return {'code': code if TAG_CODE_RE.match(code) else None}

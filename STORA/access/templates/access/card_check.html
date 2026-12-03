@@ -21,6 +21,8 @@
             <span class="icon-btn__icon"><span class="icon-btn__glyph icon-btn__glyph--search"></span></span>
             <span class="icon-btn__label">{% translate "Check" %}</span>
         </button>
+        <button type="button" class="pill-btn pill-btn--outline" id="card-tap-btn">{% translate "Tap the card on the turnstile" %}</button>
+        <span class="card-tap-status" id="card-tap-status" role="status"></span>
     </form>
 
     {% if error %}
@@ -31,10 +33,9 @@
         {% if not overview.rights and not overview.history %}
             <p class="card-check-error" role="status">{% blocktranslate with code=overview.code %}Card {{ code }} is not in the turnstile program. It has never been sold or used.{% endblocktranslate %}</p>
         {% else %}
-            <section class="card-check-summary {% if overview.has_active %}card-check-summary--ok{% else %}card-check-summary--no{% endif %}"
-                     aria-label="{% translate "Card" %}">
+            <section class="card-check-summary card-check-summary--{{ overview.verdict }}" aria-label="{% translate "Card" %}">
                 <div class="card-check-summary__verdict">
-                    {% if overview.has_active %}{% translate "Has an active pass" %}{% else %}{% translate "No active pass" %}{% endif %}
+                    {% if overview.verdict == 'ok' %}{% translate "Has an active pass" %}{% elif overview.verdict == 'waiting' %}{% translate "Check the instructor first" %}{% else %}{% translate "No active pass" %}{% endif %}
                 </div>
                 <div class="card-check-summary__who">
                     <span class="card-check-summary__code">{{ overview.code }}</span>
@@ -46,13 +47,41 @@
                 </div>
             </section>
 
+            {% for item in overview.coached %}
+                <section class="coach-panel" aria-label="{% translate "Instructor" %}">
+                    <div class="coach-panel__head">
+                        <span class="coach-panel__service">{{ item.service }}</span>
+                        <span class="coach-panel__count">{% blocktranslate with left=item.left bought=item.bought %}{{ left }} of {{ bought }} trainings left{% endblocktranslate %}</span>
+                        {% if item.per_day %}<span class="coach-panel__count">{% blocktranslate with left=item.left_today per_day=item.per_day %}today {{ left }} of {{ per_day }}{% endblocktranslate %}</span>{% endif %}
+                    </div>
+                    {% if item.reason %}
+                        <p class="coach-panel__reason">{{ item.reason }}</p>
+                    {% else %}
+                        <p class="coach-panel__hint">{% translate "Tap the trainer to check them in:" %}</p>
+                        <div class="coach-panel__trainers">
+                            {% for t in item.trainers %}
+                                <form method="post" action="{% url 'instructor_check' %}" class="coach-panel__form">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="code" value="{{ overview.code }}">
+                                    <input type="hidden" name="svc_tag_id" value="{{ item.svc_tag_id }}">
+                                    <input type="hidden" name="trainer" value="{{ t.id }}">
+                                    <button type="submit" class="coach-btn">{{ t.name }}</button>
+                                </form>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </section>
+            {% endfor %}
+
             {{ rights_data|json_script:"card-rights-data" }}
             <div id="card-rights-card" class="data-table-card tabulator-classic">
                 <div id="card-rights-table" class="tabulator-classic"></div>
             </div>
 
+            <button type="button" class="pill-btn pill-btn--outline" id="card-history-toggle" aria-expanded="false"
+                    aria-controls="card-history-card">{% translate "History" %}</button>
             {{ history_data|json_script:"card-history-data" }}
-            <div id="card-history-card" class="data-table-card tabulator-classic">
+            <div id="card-history-card" class="data-table-card tabulator-classic card-history" hidden>
                 <div id="card-history-table" class="tabulator-classic"></div>
             </div>
         {% endif %}
@@ -73,6 +102,44 @@ document.getElementById('card-check-code').addEventListener('keydown', function 
 });
 // After a check the code stays selected, so the next scan replaces it.
 document.getElementById('card-check-code').select();
+
+// One tap = one check: once a trainer is tapped, all trainer buttons lock
+// until the page comes back (the server checks again anyway).
+document.querySelectorAll('.coach-panel__form').forEach(function (form) {
+    form.addEventListener('submit', function () {
+        document.querySelectorAll('.coach-btn').forEach(function (b) { b.disabled = true; });
+    });
+});
+
+// "Tap the card on the turnstile": the desk reader is not used yet, so the
+// card is touched to T1 (the turnstile refuses or lets it through as
+// usual) and the code is taken from MISTd's event log.
+(function () {
+    var btn = document.getElementById('card-tap-btn');
+    var status = document.getElementById('card-tap-status');
+    var url = '{% url "tapped_card" %}';
+    var timer = null;
+    function stop(text) { clearInterval(timer); timer = null; btn.disabled = false; status.textContent = text || ''; }
+    btn.addEventListener('click', function () {
+        if (timer) { return; }
+        btn.disabled = true;
+        status.textContent = '{% translate "Waiting for the card at T1..." %}';
+        fetch(url).then(function (r) { return r.json(); }).then(function (start) {
+            if (start.error) { stop(start.error); return; }
+            var tries = 0;
+            timer = setInterval(function () {
+                if (++tries > 40) { stop('{% translate "No card was tapped. Try again." %}'); return; }
+                fetch(url + '?after=' + start.last_id).then(function (r) { return r.json(); }).then(function (res) {
+                    if (res.error) { stop(res.error); return; }
+                    if (res.code) {
+                        stop();
+                        window.location = '?code=' + encodeURIComponent(res.code);
+                    }
+                });
+            }, 1000);
+        }).catch(function () { stop('{% translate "The turnstile program is not answering." %}'); });
+    });
+})();
 </script>
 {% if overview and overview.rights or overview and overview.history %}
 <script src="{% static 'vendor/sheetjs/xlsx.full.min.js' %}"></script>
@@ -112,6 +179,20 @@ document.addEventListener('DOMContentLoaded', function () {
     rightsTitle.textContent = '{% translate "Rights on the card" %}';
     attachTableExportToToolbar(rights, '#card-rights-card', 'card_{{ overview.code }}_rights.xlsx', '{% translate "Rights" %}', [], rightsTitle);
 
+    // The history is behind a button; the table is built the first time it
+    // is opened (Tabulator cannot measure columns inside a hidden box).
+    var historyBuilt = false;
+    var historyCard = document.getElementById('card-history-card');
+    var historyToggle = document.getElementById('card-history-toggle');
+    historyToggle.addEventListener('click', function () {
+        var open = historyCard.hidden;
+        historyCard.hidden = !open;
+        historyToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        historyToggle.classList.toggle('is-active', open);
+        if (open && !historyBuilt) { historyBuilt = true; buildHistory(); }
+    });
+
+    function buildHistory() {
     var history = initExcelStyleTable('#card-history-table', 'card-history-data', [
         {title: '{% translate "Date" %}', field: 'date', width: 110},
         {title: '{% translate "Time" %}', field: 'time', width: 95},
@@ -124,6 +205,7 @@ document.addEventListener('DOMContentLoaded', function () {
     historyTitle.className = 'data-table-card__toolbar-title';
     historyTitle.textContent = '{% translate "History" %}';
     attachTableExportToToolbar(history, '#card-history-card', 'card_{{ overview.code }}_history.xlsx', '{% translate "History" %}', [], historyTitle);
+    }
 });
 </script>
 {% endif %}

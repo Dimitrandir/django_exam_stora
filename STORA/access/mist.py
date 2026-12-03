@@ -6,8 +6,9 @@ REST API (mORMot, http://127.0.0.1:8989/client by default, no login). See
 /mnt/project-files/analysis/RACS_*.md in the project files for how the API and
 the tables were worked out (the test scripts in racs-test/ use the same calls).
 
-Only reading for now. Writing (new card, instructor check) comes in later
-steps and will live here too.
+Writes (POST/PUT) use the same calls the racs-test scripts proved on the
+live turnstiles on 2026-12-02/03: a new row is POSTed with its own ID taken
+from GetNextKey, a change is a PUT of only the changed fields.
 """
 import json
 import re
@@ -122,6 +123,40 @@ class MistClient:
         text for MISTd's own database: only ever build it from values we have
         checked (numbers, TAG_CODE_RE codes), never from raw user input."""
         return rows_from_response(self._get(table, {'select': select, 'where': where}))
+
+    def _send(self, method, path, obj):
+        data = json.dumps(obj, ensure_ascii=False).encode('utf-8')
+        request = urllib.request.Request(f'{self.base_url}/{path}', data=data, method=method,
+                                         headers={'Content-Type': 'application/json; charset=utf-8'})
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                status = response.status
+        except (urllib.error.URLError, OSError) as exc:
+            raise MistError(f'MISTd refused {method} {path} -- {exc}') from exc
+        if status >= 300:
+            raise MistError(f'MISTd answered {status} to {method} {path}.')
+
+    def get(self, table, row_id):
+        """One row by ID, or None."""
+        rows = rows_from_response(self._get(f'{table}/{int(row_id)}'))
+        return rows[0] if rows else None
+
+    def next_key(self):
+        """A new row ID from MISTd's own key generator. GetNextKey answers
+        {"result": [n]}; a full ID ends in the site number (e.g. ...6726)."""
+        data = self._get('GetNextKey')
+        try:
+            value = int((data or {}).get('result', [None])[0])
+        except (TypeError, ValueError, IndexError, AttributeError) as exc:
+            raise MistError('MISTd gave no new key.') from exc
+        site = int(settings.MIST_SITE_ID)
+        return value if value % 10000 == site else value * 10000 + site
+
+    def insert(self, table, obj):
+        self._send('POST', table, obj)
+
+    def update(self, table, row_id, changes):
+        self._send('PUT', f'{table}/{int(row_id)}', changes)
 
     def is_running(self):
         try:

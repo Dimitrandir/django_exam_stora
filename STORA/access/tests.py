@@ -1,14 +1,20 @@
+import json
+import os
+import tempfile
 from datetime import datetime
+from io import StringIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import translation
 
 from .mist import (TIMELOG_EMPTY, MistClient, MistError, datetime_to_timelog, parse_more,
                    rows_from_response, timelog_to_datetime)
-from .services import card_overview
+from .models import InstructorCheck, InstructorService, Trainer
+from .services import CheckRefused, card_overview, check_instructor, last_tapped_card
 
 User = get_user_model()
 
@@ -24,17 +30,50 @@ class FakeMist:
     def __init__(self, tables):
         self.tables = tables
         self.queries = []
+        self.writes = []
+        self.key = 9000
 
     def query(self, table, where, select='*'):
         self.queries.append((table, where))
         rows = self.tables.get(table, [])
         if where.startswith('TagCode='):
             code = where.split("'")[1]
-            rows = sorted([r for r in rows if r.get('TagCode') == code], key=lambda r: -r['ID'])
+            rows = [r for r in rows if r.get('TagCode') == code]
+            if "TagType='rfid'" in where:
+                entity = int(where.split('PassingEntity=')[1].split()[0])
+                rows = [r for r in rows if r.get('TagType') == 'rfid' and r.get('PassingEntity') == entity]
+            rows = sorted(rows, key=lambda r: -r['ID'])
         elif where.startswith('ID IN ('):
             ids = {int(x) for x in where[len('ID IN ('):-1].split(',')}
             rows = [r for r in rows if r['ID'] in ids]
+        elif where.startswith('ID>'):
+            after = int(where[3:].split()[0])
+            rows = sorted([r for r in rows if r['ID'] > after and r.get('TagCode') and r.get('NodeName') != 'UI'],
+                          key=lambda r: r['ID'])[:1]
+        elif 'ORDER BY ID DESC LIMIT 1' in where:
+            rows = sorted(rows, key=lambda r: -r['ID'])[:1]
         return [dict(r) for r in rows]
+
+    def get(self, table, row_id):
+        for r in self.tables.get(table, []):
+            if r['ID'] == int(row_id):
+                return dict(r)
+        return None
+
+    def next_key(self):
+        self.key += 1
+        return self.key * 10000 + 6726
+
+    def insert(self, table, obj):
+        self.writes.append(('POST', table, obj))
+        self.tables.setdefault(table, []).append(dict(obj))
+
+    def update(self, table, row_id, changes):
+        self.writes.append(('PUT', table, row_id, changes))
+        self.get_row(table, row_id).update(changes)
+
+    def get_row(self, table, row_id):
+        return next(r for r in self.tables[table] if r['ID'] == int(row_id))
 
 
 def coached_card_tables():
@@ -118,7 +157,7 @@ class ClientTests(SimpleTestCase):
         self.assertFalse(client.is_running())
 
 
-class CardOverviewTests(SimpleTestCase):
+class CardOverviewTests(TestCase):
     def setUp(self):
         self.enterContext(translation.override('en'))
         self.mist = FakeMist(coached_card_tables())
@@ -150,7 +189,10 @@ class CardOverviewTests(SimpleTestCase):
         self.assertEqual(o['rights'][1]['left_today'], 5)
         o = card_overview('ABC123', datetime(2026, 12, 4, 9, 0), client=self.mist)
         rfid = o['rights'][1]
-        self.assertEqual(rfid['status'], 'expired')   # the pass was opened for 3.12 only
+        # The pass was opened for 3.12 only; the instructor right still runs,
+        # so on 4.12 it waits for the next instructor check again.
+        self.assertEqual(rfid['status'], 'locked')
+        self.assertEqual(o['verdict'], 'waiting')
 
     def test_used_up_and_cancelled(self):
         tables = coached_card_tables()
@@ -226,3 +268,165 @@ class CardCheckViewTests(TestCase):
         self.client.force_login(self.cashier)
         response = self.client.get(self.url, {'code': 'hello world'}, HTTP_ACCEPT_LANGUAGE='en')
         self.assertContains(response, 'is not a card code')
+
+
+def locked_card_tables():
+    """The test-3 card: pass written locked (valid only yesterday), the
+    instructor right running for a month."""
+    tables = coached_card_tables()
+    rfid = tables['AccessTags'][0]
+    rfid.update({'VisitCount': 7, 'CirRem': 0, 'CirMark': TIMELOG_EMPTY,
+                 'ValidFrom': TL(datetime(2026, 12, 2)), 'ValidTo': TL(datetime(2026, 12, 2, 23, 59, 59))})
+    svc = tables['AccessTags'][1]
+    svc.update({'VisitCount': 7, 'CirCnt': 2, 'CirRem': 0, 'CirMark': TIMELOG_EMPTY})
+    tables['PriceList'][1]['ID'] = 59036726
+    tables['SaleDocumentRows'][1]['PriceListID'] = 59036726
+    return tables
+
+
+class InstructorCheckTests(TestCase):
+    def setUp(self):
+        self.enterContext(translation.override('en'))
+        self.simo = Trainer.objects.create(code='0005', name='Симо Иванов', mist_person_id=180056726)
+        self.other = Trainer.objects.create(code='0011', name='Теодор Теодор')
+        self.service = InstructorService.objects.create(mist_price_list_id=59036726, name='Инструктор 07')
+        self.service.trainers.add(self.simo)
+        self.user = User.objects.create_user(username='desk', password='pass12345', role=User.CASHIER)
+        self.mist = FakeMist(locked_card_tables())
+
+    def test_overview_shows_waiting_card_with_its_trainers(self):
+        o = card_overview('ABC123', NOW, client=self.mist)
+        self.assertEqual(o['verdict'], 'waiting')
+        self.assertEqual(o['rights'][1]['status'], 'locked')
+        (item,) = o['coached']
+        self.assertEqual(item['trainers'], [{'id': self.simo.pk, 'name': 'Симо Иванов'}])
+        self.assertEqual(item['reason'], '')
+
+    def test_check_writes_event_takes_a_training_and_opens_the_pass_for_today(self):
+        check = check_instructor('ABC123', 402, self.simo, self.user, NOW, client=self.mist)
+        post = self.mist.writes[0]
+        self.assertEqual(post[:2], ('POST', 'AccessLog'))
+        event = post[2]
+        self.assertEqual((event['EventWhat'], event['EventKind'], event['NodeName']), ('check', 'svc', 'UI'))
+        self.assertEqual((event['TagCode'], event['Destination'], event['PassingEntity']), ('ABC123', '202', '100'))
+        self.assertEqual(json.loads(event['More'])['servant'],
+                         {'code': '0005', 'fullname': 'Симо Иванов', 'id': '180056726'})
+        svc = self.mist.get_row('AccessTags', 402)
+        self.assertEqual((svc['VisitCount'], svc['CirRem']), (6, 1))
+        rfid = self.mist.get_row('AccessTags', 401)
+        self.assertEqual(timelog_to_datetime(rfid['ValidFrom']), datetime(2026, 12, 3))
+        self.assertEqual(timelog_to_datetime(rfid['ValidTo']), datetime(2026, 12, 3, 23, 59, 59))
+        self.assertTrue(check.unlocked)
+        self.assertEqual((check.trainer_name, check.service_name, check.checked_by), ('Симо Иванов', 'Инструктор 07', self.user))
+        self.assertEqual(check.mist_log_id, event['ID'])
+        o = card_overview('ABC123', NOW, client=self.mist)
+        self.assertEqual(o['verdict'], 'ok')
+
+    def test_pass_never_opens_past_the_instructor_right(self):
+        self.mist.get_row('AccessTags', 402)['ValidTo'] = TL(datetime(2026, 12, 3, 18, 0))
+        check_instructor('ABC123', 402, self.simo, self.user, NOW, client=self.mist)
+        rfid = self.mist.get_row('AccessTags', 401)
+        self.assertEqual(timelog_to_datetime(rfid['ValidTo']), datetime(2026, 12, 3, 18, 0))
+
+    def test_a_pass_that_is_not_locked_is_left_alone(self):
+        tables = coached_card_tables()          # an old-cashier card: pass valid for the whole period
+        tables['PriceList'][1]['ID'] = 59036726
+        tables['SaleDocumentRows'][1]['PriceListID'] = 59036726
+        rfid_before = dict(tables['AccessTags'][0])
+        mist = FakeMist(tables)
+        check = check_instructor('ABC123', 402, self.simo, self.user, NOW, client=mist)
+        self.assertFalse(check.unlocked)
+        after = mist.get_row('AccessTags', 401)
+        self.assertEqual((after['ValidFrom'], after['ValidTo']), (rfid_before['ValidFrom'], rfid_before['ValidTo']))
+
+    def test_daily_limit(self):
+        check_instructor('ABC123', 402, self.simo, self.user, NOW, client=self.mist)
+        check_instructor('ABC123', 402, self.simo, self.user, NOW, client=self.mist)
+        with self.assertRaisesMessage(CheckRefused, 'as many times as allowed today'):
+            check_instructor('ABC123', 402, self.simo, self.user, NOW, client=self.mist)
+        self.assertEqual(InstructorCheck.objects.count(), 2)
+
+    def test_refusals_write_nothing(self):
+        with self.assertRaisesMessage(CheckRefused, 'does not lead this service'):
+            check_instructor('ABC123', 402, self.other, self.user, NOW, client=self.mist)
+        with self.assertRaisesMessage(CheckRefused, 'not on card'):
+            check_instructor('FFEE11', 402, self.simo, self.user, NOW, client=self.mist)
+        with self.assertRaisesMessage(CheckRefused, 'not on card'):
+            check_instructor('ABC123', 401, self.simo, self.user, NOW, client=self.mist)
+        self.mist.get_row('AccessTags', 402)['VisitCount'] = 0
+        with self.assertRaisesMessage(CheckRefused, 'not active'):
+            check_instructor('ABC123', 402, self.simo, self.user, NOW, client=self.mist)
+        self.mist.get_row('AccessTags', 402)['VisitCount'] = 3
+        self.mist.get_row('AccessTags', 401)['VisitCount'] = 0
+        with self.assertRaisesMessage(CheckRefused, 'no visits left'):
+            check_instructor('ABC123', 402, self.simo, self.user, NOW, client=self.mist)
+        self.assertEqual(self.mist.writes, [])
+        self.assertFalse(InstructorCheck.objects.exists())
+
+    def test_service_without_trainers_in_stora_says_so(self):
+        self.service.delete()
+        (item,) = card_overview('ABC123', NOW, client=self.mist)['coached']
+        self.assertIn('does not know which trainers', item['reason'])
+
+    def test_view_checks_and_comes_back_to_the_card(self):
+        self.client.force_login(self.user)
+        with patch('STORA.access.services.MistClient', return_value=self.mist), \
+                patch('STORA.access.views.reception_now', return_value=NOW):
+            response = self.client.post(reverse('instructor_check'),
+                                        {'code': 'abc123', 'svc_tag_id': '402', 'trainer': self.simo.pk},
+                                        HTTP_ACCEPT_LANGUAGE='en', follow=True)
+        self.assertRedirects(response, reverse('card_check') + '?code=ABC123')
+        self.assertContains(response, 'The turnstile is open for this card until the end of the day')
+        self.assertContains(response, 'Has an active pass')
+        self.assertEqual(InstructorCheck.objects.get().checked_by, self.user)
+
+    def test_view_shows_refusal(self):
+        self.client.force_login(self.user)
+        with patch('STORA.access.services.MistClient', return_value=self.mist), \
+                patch('STORA.access.views.reception_now', return_value=NOW):
+            response = self.client.post(reverse('instructor_check'),
+                                        {'code': 'ABC123', 'svc_tag_id': '402', 'trainer': self.other.pk},
+                                        HTTP_ACCEPT_LANGUAGE='en', follow=True)
+        self.assertContains(response, 'does not lead this service')
+
+    def test_view_needs_post_and_permission(self):
+        warehouse = User.objects.create_user(username='wh', password='pass12345', role=User.WAREHOUSE)
+        self.client.force_login(warehouse)
+        self.assertEqual(self.client.post(reverse('instructor_check'), {}).status_code, 403)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse('instructor_check')).status_code, 405)
+
+
+class TappedCardTests(TestCase):
+    def test_start_then_first_card_at_a_turnstile(self):
+        mist = FakeMist(coached_card_tables())
+        self.assertEqual(last_tapped_card(client=mist), {'last_id': 506})
+        self.assertEqual(last_tapped_card(503, client=mist), {'code': 'ABC123'})
+        self.assertEqual(last_tapped_card(506, client=mist), {'code': None})
+
+    def test_endpoint(self):
+        user = User.objects.create_user(username='tap', password='pass12345', role=User.CASHIER)
+        self.client.force_login(user)
+        with patch('STORA.access.services.MistClient', return_value=FakeMist(coached_card_tables())):
+            self.assertEqual(self.client.get(reverse('tapped_card')).json(), {'last_id': 506})
+            self.assertEqual(self.client.get(reverse('tapped_card'), {'after': 505}).json(), {'code': 'FFEE11'})
+        with patch('STORA.access.services.MistClient') as client_cls:
+            client_cls.return_value.query.side_effect = MistError('down')
+            self.assertEqual(self.client.get(reverse('tapped_card')).status_code, 503)
+
+
+class ImportInstructorsTests(TestCase):
+    def test_import_twice_is_safe(self):
+        data = {'trainers': [{'code': '0005', 'name': 'Симо Иванов ', 'mist_person_id': 180056726},
+                             {'code': '0007', 'name': 'Георги Керезов', 'mist_person_id': 1486026726}],
+                'services': [{'mist_price_list_id': 59036726, 'name': 'Инструктор 07', 'trainers': ['0005', '0007', '9999']}]}
+        with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8') as fh:
+            json.dump(data, fh, ensure_ascii=False)
+        self.addCleanup(os.unlink, fh.name)
+        err = StringIO()
+        call_command('import_instructors', fh.name, stdout=StringIO(), stderr=err)
+        call_command('import_instructors', fh.name, stdout=StringIO(), stderr=StringIO())
+        self.assertIn('9999', err.getvalue())
+        service = InstructorService.objects.get()
+        self.assertEqual(sorted(service.trainers.values_list('code', flat=True)), ['0005', '0007'])
+        self.assertEqual(Trainer.objects.get(code='0005').name, 'Симо Иванов')
