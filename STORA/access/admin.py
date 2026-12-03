@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import InstructorCheck, InstructorService, Trainer
+from .models import DeskReaderTap, InstructorCheck, InstructorService, Trainer
 
 
 @admin.register(Trainer)
@@ -21,6 +21,18 @@ class InstructorCheckAdmin(admin.ModelAdmin):
     list_display = ('created_at', 'card_code', 'trainer_name', 'service_name', 'checked_by', 'unlocked')
     list_filter = ('trainer', 'service')
     search_fields = ('card_code', 'trainer_name')
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(DeskReaderTap)
+class DeskReaderTapAdmin(admin.ModelAdmin):
+    list_display = ('read_at', 'code')
+    search_fields = ('code',)
+
+    def has_add_permission(self, request):
+        return False
 
     def has_change_permission(self, request, obj=None):
         return False

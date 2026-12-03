@@ -282,6 +282,11 @@ MIST_API_URL = os.environ.get('MIST_API_URL', 'http://127.0.0.1:8989/client')
 MIST_API_TIMEOUT = float(os.environ.get('MIST_API_TIMEOUT', '5'))
 # The site number MISTd ends every row ID with (…6726 at the pilot pool).
 MIST_SITE_ID = int(os.environ.get('MIST_SITE_ID', '6726'))
+# The card reader on the reception desk, read by `manage.py desk_reader`
+# (runs as its own service, see DEPLOYMENT.md). Empty port = no desk reader.
+DESK_READER_PORT = os.environ.get('DESK_READER_PORT', '')
+DESK_READER_BAUD = int(os.environ.get('DESK_READER_BAUD', '9600'))
+DESK_READER_ADDR = os.environ.get('DESK_READER_ADDR', 'y')
 
 # Database backup (`manage.py backup_db`, see DEPLOYMENT.md section 8). Task
 # Scheduler runs the command often (every 15 min); the command itself decides

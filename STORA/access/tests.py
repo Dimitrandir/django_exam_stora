@@ -430,3 +430,192 @@ class ImportInstructorsTests(TestCase):
         service = InstructorService.objects.get()
         self.assertEqual(sorted(service.trainers.values_list('code', flat=True)), ['0005', '0007'])
         self.assertEqual(Trainer.objects.get(code='0005').name, 'Симо Иванов')
+
+
+# ---- desk reader ----
+
+from datetime import timedelta  # noqa: E402
+
+from django.test import override_settings  # noqa: E402
+from django.utils import timezone  # noqa: E402
+
+from .management.commands import desk_reader as desk_reader_cmd  # noqa: E402
+from .microb import DeskReader, MicrobError, checksum, parse_answer, request  # noqa: E402
+from .models import DeskReaderState, DeskReaderTap  # noqa: E402
+from .services import desk_reader_poll, desk_reader_status  # noqa: E402
+
+
+def board_answer(data):
+    """What the board sends back: ACK "FA", then STX data ETX HH."""
+    body = b'\x02' + data.encode() + b'\x03'
+    return b'\x06FA' + body + checksum(body)
+
+
+class FakeSerial:
+    """A serial port with a reader behind it. `script` is a list of answers
+    (strings like 'y0000', or None for silence) handed out one per request."""
+
+    def __init__(self, script):
+        self.script = list(script)
+        self.sent = []
+        self.pending = b''
+        self.closed = False
+
+    def reset_input_buffer(self):
+        self.pending = b''
+
+    def write(self, frame):
+        self.sent.append(frame)
+        answer = self.script.pop(0) if self.script else None
+        if isinstance(answer, Exception):
+            raise answer
+        self.pending = board_answer(answer) if answer is not None else b''
+
+    def read(self, n):
+        out, self.pending = self.pending[:n], self.pending[n:]
+        return out
+
+    def close(self):
+        self.closed = True
+
+
+class MicrobFrameTests(SimpleTestCase):
+    def test_request_frame_matches_the_probe_log(self):
+        # From desk-20261203-201002.log: the board answered exactly these.
+        self.assertEqual(request('y', 'TS'), b'\x01y\x12TS\x14' + checksum(b'\x01y\x12TS\x14'))
+        raw = bytes.fromhex('06 46 41 02 79 38 30 30 30 33 32 30 30 35 42 35 32 46 44 03 38 44')
+        self.assertEqual(parse_answer(raw), 'y800032005B52FD')
+
+    def test_bad_checksum_and_silence(self):
+        raw = bytes.fromhex('06 46 41 02 79 30 30 30 30 03 43 33')
+        with self.assertRaises(MicrobError):
+            parse_answer(raw)
+        self.assertIsNone(parse_answer(b''))
+
+
+class DeskReaderPollTests(SimpleTestCase):
+    def test_no_card(self):
+        port = FakeSerial(['y0000'])
+        self.assertEqual(DeskReader(port, answer_timeout=0.05).poll(), '')
+        self.assertEqual(len(port.sent), 1)
+
+    def test_card_is_asked_for_right_away(self):
+        port = FakeSerial(['y8000', 'y80003300700279'])
+        self.assertEqual(DeskReader(port, answer_timeout=0.05).poll(), '3300700279')
+        self.assertIn(b'TC', port.sent[1])
+
+    def test_only_reads(self):
+        port = FakeSerial(['y0000', 'y8000', 'y800032005B52FD'])
+        reader = DeskReader(port, answer_timeout=0.05)
+        reader.poll()
+        reader.poll()
+        commands = {frame[3:5] for frame in port.sent}
+        self.assertEqual(commands, {b'TS', b'TC'})
+
+    def test_silent_board(self):
+        self.assertIsNone(DeskReader(FakeSerial([None]), answer_timeout=0.05).poll())
+
+    def test_answer_from_another_board(self):
+        with self.assertRaises(MicrobError):
+            DeskReader(FakeSerial(['a0000']), answer_timeout=0.05).poll()
+
+
+@patch.object(desk_reader_cmd, 'POLL_PAUSE', 0)
+@patch.object(desk_reader_cmd, 'ANSWER_TIMEOUT', 0.02)
+@patch.object(desk_reader_cmd, 'close_old_connections', lambda: None)   # would close the test's transaction
+class DeskReaderCommandTests(TestCase):
+    def run_reader(self, script, rounds):
+        port = FakeSerial(script)
+        with patch.object(desk_reader_cmd, 'open_serial', return_value=port):
+            call_command('desk_reader', port='COM9', once=True, rounds=rounds, stdout=StringIO(), stderr=StringIO())
+        return port
+
+    def test_touched_cards_are_saved_once(self):
+        # The same card twice in a row (held on the reader) is one touch.
+        port = self.run_reader(['y0000', 'y8000', 'y800032005B52FD', 'y8000', 'y800032005B52FD',
+                                'y8000', 'y80003300700279'], rounds=4)
+        self.assertEqual(list(DeskReaderTap.objects.order_by('id').values_list('code', flat=True)),
+                         ['32005B52FD', '3300700279'])
+        self.assertTrue(port.closed)
+        state = DeskReaderState.objects.get(pk=1)
+        self.assertEqual((state.problem, state.port), ('', 'COM9'))
+
+    def test_busy_port(self):
+        with patch.object(desk_reader_cmd, 'open_serial', side_effect=PermissionError('Access denied')):
+            call_command('desk_reader', port='COM9', once=True, stdout=StringIO(), stderr=StringIO())
+        self.assertEqual(DeskReaderState.objects.get(pk=1).problem, DeskReaderState.PORT_BUSY)
+
+    def test_silent_reader(self):
+        self.run_reader([None] * 12, rounds=12)
+        self.assertEqual(DeskReaderState.objects.get(pk=1).problem, DeskReaderState.NO_ANSWER)
+
+    def test_unplugged_port_stops_the_round(self):
+        port = self.run_reader(['y0000', OSError('device removed')], rounds=5)
+        self.assertEqual(DeskReaderState.objects.get(pk=1).problem, DeskReaderState.ERROR)
+        self.assertEqual(len(port.sent), 2)
+
+    def test_needs_a_port(self):
+        from django.core.management.base import CommandError
+        with self.assertRaises(CommandError):
+            call_command('desk_reader', port='', once=True, stdout=StringIO())
+
+
+class DeskReaderStatusTests(TestCase):
+    def setUp(self):
+        self.enterContext(translation.override('en'))
+
+    @override_settings(DESK_READER_PORT='')
+    def test_no_reader_in_this_shop(self):
+        self.assertEqual(desk_reader_status()[0], 'off')
+
+    @override_settings(DESK_READER_PORT='COM9')
+    def test_reader_never_started(self):
+        self.assertEqual(desk_reader_status(), ('down', 'The desk reader program is not running.'))
+
+    def test_fresh_ok_stale_and_problem(self):
+        now = timezone.now()
+        state = DeskReaderState.objects.create(pk=1, seen_at=now, port='COM9')
+        self.assertEqual(desk_reader_status(now)[0], 'ok')
+        self.assertEqual(desk_reader_status(now + timedelta(seconds=30))[0], 'down')
+        state.problem = DeskReaderState.PORT_BUSY
+        state.save()
+        status, message = desk_reader_status(now)
+        self.assertEqual(status, 'down')
+        self.assertIn('MISTickets', message)
+
+    def test_poll_returns_only_fresh_new_taps(self):
+        DeskReaderState.objects.create(pk=1, seen_at=timezone.now(), port='COM9')
+        old = DeskReaderTap.objects.create(code='AAAA11')
+        start = desk_reader_poll()
+        self.assertEqual(start['last_id'], old.pk)
+        self.assertNotIn('code', start)
+        self.assertNotIn('code', desk_reader_poll(old.pk))
+        tap = DeskReaderTap.objects.create(code='32005B52FD')
+        self.assertEqual(desk_reader_poll(old.pk)['code'], '32005B52FD')
+        DeskReaderTap.objects.filter(pk=tap.pk).update(read_at=timezone.now() - timedelta(minutes=1))
+        self.assertNotIn('code', desk_reader_poll(old.pk))   # touched long ago: not opened any more
+
+
+class DeskReaderViewTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='desk-r', password='pass12345', role=User.CASHIER)
+        self.client.force_login(self.user)
+
+    def test_endpoint(self):
+        DeskReaderState.objects.create(pk=1, seen_at=timezone.now(), port='COM9')
+        tap = DeskReaderTap.objects.create(code='32005B52FD')
+        data = self.client.get(reverse('desk_reader_card'), {'after': tap.pk - 1}).json()
+        self.assertEqual((data['reader'], data['code'], data['last_id']), ('ok', '32005B52FD', tap.pk))
+        self.assertEqual(self.client.get(reverse('desk_reader_card'), {'after': 'x'}).status_code, 400)
+
+    def test_card_check_page_hides_the_turnstile_button_when_the_reader_works(self):
+        DeskReaderState.objects.create(pk=1, seen_at=timezone.now(), port='COM9')
+        response = self.client.get(reverse('card_check'), HTTP_ACCEPT_LANGUAGE='en')
+        self.assertContains(response, 'Desk reader ready')
+        self.assertContains(response, 'id="card-tap-btn" hidden')
+
+    @override_settings(DESK_READER_PORT='')
+    def test_card_check_page_without_a_reader(self):
+        response = self.client.get(reverse('card_check'), HTTP_ACCEPT_LANGUAGE='en')
+        self.assertNotContains(response, 'id="card-tap-btn" hidden')
+        self.assertContains(response, 'desk-reader-chip--off')

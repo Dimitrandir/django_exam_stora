@@ -19,10 +19,11 @@ import socket
 from datetime import datetime, time
 
 from django.conf import settings
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .mist import MistClient, TAG_CODE_RE, datetime_to_timelog, parse_more, timelog_to_datetime
-from .models import InstructorCheck, InstructorService
+from .models import DeskReaderState, DeskReaderTap, InstructorCheck, InstructorService
 
 RIGHTS_LIMIT = 60
 HISTORY_LIMIT = 300
@@ -393,3 +394,46 @@ def last_tapped_card(after_id=None, client=None):
                         select='ID,TagCode')
     code = (rows[0].get('TagCode') or '').upper() if rows else ''
     return {'code': code if TAG_CODE_RE.match(code) else None}
+
+
+# ---- the reception desk card reader (manage.py desk_reader) ----
+
+DESK_READER_FRESH = 15   # seconds: an older "still alive" mark means the program has stopped
+DESK_TAP_FRESH = 10      # seconds: an older touch is not opened any more
+
+DESK_READER_PROBLEMS = {
+    'port_busy': _('The desk reader port is taken by another program (MISTickets?).'),
+    'no_answer': _('The desk reader is not answering. Check its cable.'),
+    'error': _('The desk reader gives errors.'),
+    'stopped': _('The desk reader program is not running.'),
+}
+
+
+def desk_reader_status(now=None):
+    """('off' | 'ok' | 'down', message). 'off' = this shop has no desk reader
+    (DESK_READER_PORT empty and the program never ran)."""
+    now = now or timezone.now()
+    state = DeskReaderState.objects.filter(pk=1).first()
+    if state is None:
+        if not settings.DESK_READER_PORT:
+            return 'off', ''
+        return 'down', str(DESK_READER_PROBLEMS['stopped'])
+    if not state.seen_at or (now - state.seen_at).total_seconds() > DESK_READER_FRESH:
+        return 'down', str(DESK_READER_PROBLEMS['stopped'])
+    if state.problem:
+        return 'down', str(DESK_READER_PROBLEMS.get(state.problem, DESK_READER_PROBLEMS['error']))
+    return 'ok', ''
+
+
+def desk_reader_poll(after_id=None, now=None):
+    """For the Card check page. Without after_id: where the taps are now
+    (last_id) and the reader's state. With it: also the code of the newest
+    fresh touch after that id, if any."""
+    now = now or timezone.now()
+    reader, message = desk_reader_status(now)
+    last = DeskReaderTap.objects.order_by('-id').first()
+    result = {'last_id': last.pk if last else 0, 'reader': reader, 'message': message}
+    if after_id is not None and last and last.pk > after_id \
+            and (now - last.read_at).total_seconds() <= DESK_TAP_FRESH:
+        result['code'] = last.code
+    return result

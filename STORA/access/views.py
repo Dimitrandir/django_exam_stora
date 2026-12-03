@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .mist import MistError
 from .models import Trainer
-from .services import CheckRefused, card_overview, check_instructor, last_tapped_card
+from .services import CheckRefused, card_overview, check_instructor, desk_reader_poll, last_tapped_card
 
 
 def reception_now():
@@ -34,6 +34,10 @@ def card_check(request):
     The history is there too, behind a button."""
     code = (request.GET.get('code') or '').strip()
     context = {'code': code, 'overview': None, 'error': None}
+    desk = desk_reader_poll()
+    context['desk_reader'] = desk['reader']
+    context['desk_reader_message'] = desk['message']
+    context['desk_last_id'] = desk['last_id']
     if code:
         try:
             overview = card_overview(code, reception_now())
@@ -84,3 +88,16 @@ def tapped_card(request):
         return JsonResponse({'error': 'bad after'}, status=400)
     except MistError:
         return JsonResponse({'error': _(MIST_DOWN)}, status=503)
+
+
+@login_required
+@permission_required('sales.add_saleattributes', raise_exception=True)
+@require_GET
+def desk_reader_card(request):
+    """JSON for the Card check page: a card touched to the desk reader, and
+    whether the reader works (polled about twice a second)."""
+    after = request.GET.get('after')
+    try:
+        return JsonResponse(desk_reader_poll(int(after) if after else None))
+    except ValueError:
+        return JsonResponse({'error': 'bad after'}, status=400)

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: STORA\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 10:05+0000\n"
+"POT-Creation-Date: 2026-12-03 18:19+0000\n"
 "PO-Revision-Date: 2026-10-02 00:00+0000\n"
 "Language-Team: Bulgarian\n"
 "Language: bg\n"
@@ -15,7 +15,6 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: STORA/access/models.py:16
-#| msgid "Barcode"
 msgid "code"
 msgstr "код"
 
@@ -30,7 +29,6 @@ msgid "MISTd person id"
 msgstr "ID на лицето в MISTd"
 
 #: STORA/access/models.py:21
-#| msgid "Active"
 msgid "active"
 msgstr "активен"
 
@@ -43,46 +41,38 @@ msgid "trainers"
 msgstr "треньори"
 
 #: STORA/access/models.py:35
-#| msgid "No price lists yet."
 msgid "MISTd price list id"
 msgstr "ID от ценоразписа на MISTd"
 
 #: STORA/access/models.py:41
-#| msgid "Instructor checked"
 msgid "instructor service"
 msgstr "услуга с инструктор"
 
 #: STORA/access/models.py:42
-#| msgid "Instructor checked"
 msgid "instructor services"
 msgstr "услуги с инструктор"
 
-#: STORA/access/models.py:52
+#: STORA/access/models.py:52 STORA/access/models.py:81
 msgid "time"
 msgstr "време"
 
 #: STORA/access/models.py:54
-#| msgid "Asked by"
 msgid "checked by"
 msgstr "отбелязано от"
 
-#: STORA/access/models.py:55
-#| msgid "Discard"
+#: STORA/access/models.py:55 STORA/access/models.py:80
 msgid "card"
 msgstr "карта"
 
 #: STORA/access/models.py:58
-#| msgid "First name"
 msgid "trainer name"
 msgstr "име на треньора"
 
 #: STORA/access/models.py:60
-#| msgid "Service"
 msgid "service"
 msgstr "услуга"
 
 #: STORA/access/models.py:61
-#| msgid "Username"
 msgid "service name"
 msgstr "име на услугата"
 
@@ -91,7 +81,6 @@ msgid "MISTd event id"
 msgstr "ID на събитието в MISTd"
 
 #: STORA/access/models.py:63
-#| msgid "Instructor checked"
 msgid "MISTd instructor right id"
 msgstr "ID на правото за инструктор в MISTd"
 
@@ -104,163 +93,185 @@ msgid "pass opened for the day"
 msgstr "пропускът е отворен за деня"
 
 #: STORA/access/models.py:69
-#| msgid "Instructor checked"
 msgid "instructor check"
 msgstr "отбелязан инструктор"
 
 #: STORA/access/models.py:70
-#| msgid "Instructor checked"
 msgid "instructor checks"
 msgstr "отбелязани инструктори"
 
-#: STORA/access/services.py:31
+#: STORA/access/models.py:85
+msgid "desk reader tap"
+msgstr "допиране до четеца"
+
+#: STORA/access/models.py:86
+msgid "desk reader taps"
+msgstr "допирания до четеца"
+
+#: STORA/access/services.py:32
 msgid "Pass"
 msgstr "Пропуск"
 
-#: STORA/access/services.py:32
-#: STORA/access/templates/access/card_check.html:51
+#: STORA/access/services.py:33
+#: STORA/access/templates/access/card_check.html:55
 msgid "Instructor"
 msgstr "Треньор"
 
-#: STORA/access/services.py:33
+#: STORA/access/services.py:34
 msgid "Ticket"
 msgstr "Билет"
 
-#: STORA/access/services.py:37
+#: STORA/access/services.py:38
 #: STORA/products/templates/products/products_list.html:300
 msgid "Active"
 msgstr "Активен"
 
-#: STORA/access/services.py:38
+#: STORA/access/services.py:39
 msgid "Not started yet"
 msgstr "Още не е започнал"
 
-#: STORA/access/services.py:39
+#: STORA/access/services.py:40
 msgid "Expired"
 msgstr "Изтекъл"
 
-#: STORA/access/services.py:40
+#: STORA/access/services.py:41
 msgid "Used up"
 msgstr "Изчерпан"
 
-#: STORA/access/services.py:41
-#: STORA/access/templates/access/card_check.html:45
+#: STORA/access/services.py:42
+#: STORA/access/templates/access/card_check.html:49
 #: STORA/revisions/models.py:16
 msgid "Cancelled"
 msgstr "Анулирана"
 
-#: STORA/access/services.py:42
+#: STORA/access/services.py:43
 msgid "Waiting for an instructor"
 msgstr "Чака инструктор"
 
-#: STORA/access/services.py:47
+#: STORA/access/services.py:48
 msgid "No valid right on the card"
 msgstr "Няма валидно право на картата"
 
-#: STORA/access/services.py:48
+#: STORA/access/services.py:49
 msgid "No visits left"
 msgstr "Няма останали посещения"
 
-#: STORA/access/services.py:49
+#: STORA/access/services.py:50
 msgid "Not valid today"
 msgstr "Не важи за днес"
 
-#: STORA/access/services.py:50
+#: STORA/access/services.py:51
 msgid "Card not active"
 msgstr "Картата не е активна"
 
-#: STORA/access/services.py:51
+#: STORA/access/services.py:52
 msgid "Outside the schedule"
 msgstr "Извън графика"
 
-#: STORA/access/services.py:52
+#: STORA/access/services.py:53
 msgid "Passed a moment ago"
 msgstr "Току-що е минал"
 
-#: STORA/access/services.py:53
+#: STORA/access/services.py:54
 msgid "Instructor not checked"
 msgstr "Не е отбелязан треньор"
 
-#: STORA/access/services.py:129
+#: STORA/access/services.py:130
 msgid "Desk"
 msgstr "Каса"
 
-#: STORA/access/services.py:131
+#: STORA/access/services.py:132
 msgid "Door"
 msgstr "Врата"
 
-#: STORA/access/services.py:144
+#: STORA/access/services.py:145
 msgid "Exit"
 msgstr "Изход"
 
-#: STORA/access/services.py:144
+#: STORA/access/services.py:145
 msgid "Entry"
 msgstr "Вход"
 
-#: STORA/access/services.py:147
+#: STORA/access/services.py:148
 msgid "Denied"
 msgstr "Отказ"
 
-#: STORA/access/services.py:150
+#: STORA/access/services.py:151
 msgid "Instructor checked"
 msgstr "Отбелязан треньор"
 
-#: STORA/access/services.py:152
+#: STORA/access/services.py:153
 msgid "Visit taken off (staff)"
 msgstr "Служебно отнемане"
 
-#: STORA/access/services.py:154
+#: STORA/access/services.py:155
 msgid "Opened, did not pass"
 msgstr "Отвори, но не мина"
 
-#: STORA/access/services.py:156
+#: STORA/access/services.py:157
 msgid "Moved to another card"
 msgstr "Прехвърлена на друга карта"
 
-#: STORA/access/services.py:158
+#: STORA/access/services.py:159
 msgid "Edited"
 msgstr "Редактирана"
 
-#: STORA/access/services.py:160
+#: STORA/access/services.py:161
 msgid "Turnstile error"
 msgstr "Грешка на турникета"
 
-#: STORA/access/services.py:292 STORA/access/services.py:339
+#: STORA/access/services.py:293 STORA/access/services.py:340
 msgid "The instructor was already checked as many times as allowed today."
 msgstr ""
 "Инструкторът вече е отбелязан толкова пъти, колкото е позволено за днес."
 
-#: STORA/access/services.py:294 STORA/access/services.py:350
-#| msgid "No visits left"
+#: STORA/access/services.py:295 STORA/access/services.py:351
 msgid "The pass has no visits left."
 msgstr "Пропускът няма оставащи посещения."
 
-#: STORA/access/services.py:296
+#: STORA/access/services.py:297
 msgid "The pass is not valid."
 msgstr "Пропускът не е валиден."
 
-#: STORA/access/services.py:298
+#: STORA/access/services.py:299
 msgid "STORA does not know which trainers lead this service yet."
 msgstr "STORA още не знае кои треньори водят тази услуга."
 
-#: STORA/access/services.py:300
+#: STORA/access/services.py:301
 msgid "No active trainers are set for this service."
 msgstr "За тази услуга няма зададени активни треньори."
 
-#: STORA/access/services.py:332
+#: STORA/access/services.py:333
 #, python-format
 msgid "This instructor right is not on card %(code)s."
 msgstr "Това право за инструктор не е на карта %(code)s."
 
-#: STORA/access/services.py:336
+#: STORA/access/services.py:337
 msgid "The instructor right is not active (expired, used up or cancelled)."
 msgstr ""
 "Правото за инструктор не е активно (изтекло, изчерпано или анулирано)."
 
-#: STORA/access/services.py:344
+#: STORA/access/services.py:345
 #, python-format
 msgid "%(trainer)s does not lead this service."
 msgstr "%(trainer)s не води тази услуга."
+
+#: STORA/access/services.py:405
+msgid "The desk reader port is taken by another program (MISTickets?)."
+msgstr "Портът на четеца е зает от друга програма (MISTickets?)."
+
+#: STORA/access/services.py:406
+msgid "The desk reader is not answering. Check its cable."
+msgstr "Четецът на бюрото не отговаря. Провери кабела му."
+
+#: STORA/access/services.py:407
+msgid "The desk reader gives errors."
+msgstr "Четецът на бюрото дава грешки."
+
+#: STORA/access/services.py:408
+#| msgid "The turnstile program is not answering."
+msgid "The desk reader program is not running."
+msgstr "Програмата за четеца на бюрото не работи."
 
 #: STORA/access/templates/access/card_check.html:4
 #: STORA/access/templates/access/card_check.html:15 templates/base.html:107
@@ -276,11 +287,15 @@ msgid "Check"
 msgstr "Провери"
 
 #: STORA/access/templates/access/card_check.html:24
-#| msgid "Scan the card or type its code"
 msgid "Tap the card on the turnstile"
 msgstr "Допри картата до турникета"
 
-#: STORA/access/templates/access/card_check.html:34
+#: STORA/access/templates/access/card_check.html:28
+#: STORA/access/templates/access/card_check.html:135
+msgid "Desk reader ready: touch a card"
+msgstr "Четецът е готов: допри карта"
+
+#: STORA/access/templates/access/card_check.html:38
 #, python-format
 msgid ""
 "Card %(code)s is not in the turnstile program. It has never been sold or "
@@ -289,126 +304,126 @@ msgstr ""
 "Карта %(code)s я няма в програмата на турникетите. Никога не е продавана или"
 " ползвана."
 
-#: STORA/access/templates/access/card_check.html:36 STORA/sales/models.py:17
+#: STORA/access/templates/access/card_check.html:40 STORA/sales/models.py:17
 #: STORA/sales/templates/sales/sale_add.html:310
 msgid "Card"
 msgstr "Карта"
 
-#: STORA/access/templates/access/card_check.html:38
+#: STORA/access/templates/access/card_check.html:42
 msgid "Has an active pass"
 msgstr "Има активен пропуск"
 
-#: STORA/access/templates/access/card_check.html:38
+#: STORA/access/templates/access/card_check.html:42
 msgid "Check the instructor first"
 msgstr "Първо отбележи инструктора"
 
-#: STORA/access/templates/access/card_check.html:38
+#: STORA/access/templates/access/card_check.html:42
 msgid "No active pass"
 msgstr "Няма активен пропуск"
 
-#: STORA/access/templates/access/card_check.html:43
+#: STORA/access/templates/access/card_check.html:47
 msgid "No name"
 msgstr "Без име"
 
-#: STORA/access/templates/access/card_check.html:44
+#: STORA/access/templates/access/card_check.html:48
 #, python-format
 msgid "Issued %(date)s"
 msgstr "Издадена %(date)s"
 
-#: STORA/access/templates/access/card_check.html:54
+#: STORA/access/templates/access/card_check.html:58
 #, python-format
 msgid "%(left)s of %(bought)s trainings left"
 msgstr "остават %(left)s от %(bought)s тренировки"
 
-#: STORA/access/templates/access/card_check.html:55
+#: STORA/access/templates/access/card_check.html:59
 #, python-format
 msgid "today %(left)s of %(per_day)s"
 msgstr "днес %(left)s от %(per_day)s"
 
-#: STORA/access/templates/access/card_check.html:60
+#: STORA/access/templates/access/card_check.html:64
 msgid "Tap the trainer to check them in:"
 msgstr "Докосни треньора, за да го отбележиш:"
 
-#: STORA/access/templates/access/card_check.html:82
-#: STORA/access/templates/access/card_check.html:206
-#: STORA/access/templates/access/card_check.html:207
+#: STORA/access/templates/access/card_check.html:86
+#: STORA/access/templates/access/card_check.html:250
+#: STORA/access/templates/access/card_check.html:251
 #: STORA/products/templates/products/product_history.html:4
 msgid "History"
 msgstr "История"
 
-#: STORA/access/templates/access/card_check.html:126
+#: STORA/access/templates/access/card_check.html:170
 msgid "Waiting for the card at T1..."
 msgstr "Чакам картата на Т1..."
 
-#: STORA/access/templates/access/card_check.html:131
+#: STORA/access/templates/access/card_check.html:175
 msgid "No card was tapped. Try again."
 msgstr "Не е допряна карта. Опитай пак."
 
-#: STORA/access/templates/access/card_check.html:140
+#: STORA/access/templates/access/card_check.html:184
 msgid "The turnstile program is not answering."
 msgstr "Програмата на турникетите не отговаря."
 
-#: STORA/access/templates/access/card_check.html:156
-#: STORA/access/templates/access/card_check.html:160
+#: STORA/access/templates/access/card_check.html:200
+#: STORA/access/templates/access/card_check.html:204
 msgid "of"
 msgstr "от"
 
-#: STORA/access/templates/access/card_check.html:160
+#: STORA/access/templates/access/card_check.html:204
 msgid "no limit"
 msgstr "без лимит"
 
-#: STORA/access/templates/access/card_check.html:168 STORA/orders/models.py:62
+#: STORA/access/templates/access/card_check.html:212 STORA/orders/models.py:62
 #: STORA/orders/templates/orders/order_list.html:76
 #: STORA/pricelists/templates/pricelists/price_list_list.html:52
 #: STORA/revisions/templates/revisions/revision_list.html:33
 msgid "Status"
 msgstr "Статус"
 
-#: STORA/access/templates/access/card_check.html:169
+#: STORA/access/templates/access/card_check.html:213
 msgid "Kind"
 msgstr "Вид"
 
-#: STORA/access/templates/access/card_check.html:170
-#: STORA/access/templates/access/card_check.html:201
+#: STORA/access/templates/access/card_check.html:214
+#: STORA/access/templates/access/card_check.html:245
 msgid "Service"
 msgstr "Услуга"
 
-#: STORA/access/templates/access/card_check.html:171
+#: STORA/access/templates/access/card_check.html:215
 #: STORA/sales/templates/sales/fiscal_reports.html:76
 msgid "From"
 msgstr "От"
 
-#: STORA/access/templates/access/card_check.html:172
+#: STORA/access/templates/access/card_check.html:216
 #: STORA/sales/templates/sales/fiscal_reports.html:80
 msgid "To"
 msgstr "До"
 
-#: STORA/access/templates/access/card_check.html:173
+#: STORA/access/templates/access/card_check.html:217
 msgid "Visits left"
 msgstr "Остават посещения"
 
-#: STORA/access/templates/access/card_check.html:174
+#: STORA/access/templates/access/card_check.html:218
 msgid "Left today"
 msgstr "Остават днес"
 
-#: STORA/access/templates/access/card_check.html:175
+#: STORA/access/templates/access/card_check.html:219
 #: STORA/deliveries/templates/deliveries/_delivery_items_table.html:137
 msgid "Type"
 msgstr "Вид"
 
-#: STORA/access/templates/access/card_check.html:176
+#: STORA/access/templates/access/card_check.html:220
 msgid "No rights on this card."
 msgstr "Няма права на тази карта."
 
-#: STORA/access/templates/access/card_check.html:179
+#: STORA/access/templates/access/card_check.html:223
 msgid "Rights on the card"
 msgstr "Права на картата"
 
-#: STORA/access/templates/access/card_check.html:180
+#: STORA/access/templates/access/card_check.html:224
 msgid "Rights"
 msgstr "Права"
 
-#: STORA/access/templates/access/card_check.html:197
+#: STORA/access/templates/access/card_check.html:241
 #: STORA/orders/templates/orders/order_list.html:72
 #: STORA/products/templates/products/product_history.html:47
 #: STORA/products/templates/products/product_history.html:80
@@ -419,7 +434,7 @@ msgstr "Права"
 msgid "Date"
 msgstr "Дата"
 
-#: STORA/access/templates/access/card_check.html:198
+#: STORA/access/templates/access/card_check.html:242
 #: STORA/deliveries/templates/deliveries/deliveries_list.html:19
 #: STORA/reports/templates/reports/sales_report.html:86
 #: STORA/sales/templates/sales/refund_find.html:69
@@ -427,20 +442,20 @@ msgstr "Дата"
 msgid "Time"
 msgstr "Час"
 
-#: STORA/access/templates/access/card_check.html:199
+#: STORA/access/templates/access/card_check.html:243
 #: STORA/products/templates/products/product_history.html:48
 msgid "Event"
 msgstr "Събитие"
 
-#: STORA/access/templates/access/card_check.html:200
+#: STORA/access/templates/access/card_check.html:244
 msgid "Details"
 msgstr "Подробности"
 
-#: STORA/access/templates/access/card_check.html:202
+#: STORA/access/templates/access/card_check.html:246
 msgid "Turnstile"
 msgstr "Турникет"
 
-#: STORA/access/templates/access/card_check.html:203
+#: STORA/access/templates/access/card_check.html:247
 msgid "Nothing has happened with this card yet."
 msgstr "С тази карта още нищо не се е случвало."
 
@@ -452,17 +467,16 @@ msgstr ""
 "Програмата на турникетите (MISTd) не отговаря и картата не може да се "
 "провери. Тя трябва да работи като услуга на компютъра на касата."
 
-#: STORA/access/views.py:41
+#: STORA/access/views.py:45
 #, python-format
 msgid "\"%(code)s\" is not a card code. Scan the card again."
 msgstr "„%(code)s“ не е код на карта. Сканирай картата отново."
 
-#: STORA/access/views.py:61
-#| msgid "\"%(code)s\" is not a card code. Scan the card again."
+#: STORA/access/views.py:65
 msgid "The request was not complete. Scan the card again."
 msgstr "Заявката е непълна. Сканирай картата отново."
 
-#: STORA/access/views.py:68
+#: STORA/access/views.py:72
 #, python-format
 msgid ""
 "%(trainer)s checked. The turnstile is open for this card until the end of "
@@ -470,7 +484,7 @@ msgid ""
 msgstr ""
 "%(trainer)s е отбелязан. Турникетът е отворен за тази карта до края на деня."
 
-#: STORA/access/views.py:71
+#: STORA/access/views.py:75
 #, python-format
 msgid "%(trainer)s checked."
 msgstr "%(trainer)s е отбелязан."
@@ -727,6 +741,15 @@ msgstr ""
 
 #: STORA/core/whats_new.py:25
 msgid ""
+"Card check: touch a card to the reader on the desk and the screen opens it "
+"by itself, no typing. Next to the code box you see whether the reader is "
+"ready."
+msgstr ""
+"„Проверка на карта“: допри картата до четеца на бюрото и екранът сам я "
+"отваря, без писане. До полето за кода се вижда дали четецът е готов."
+
+#: STORA/core/whats_new.py:27
+msgid ""
 "Card check: a card with an instructor service shows its trainers as buttons."
 " One tap checks the trainer in, takes off one training and opens the "
 "turnstile for that card until the end of the day."
@@ -735,7 +758,7 @@ msgstr ""
 " бутони. Едно докосване отбелязва треньора, сваля една тренировка и отваря "
 "турникета за тази карта до края на деня."
 
-#: STORA/core/whats_new.py:27
+#: STORA/core/whats_new.py:29
 msgid ""
 "Card check: the history now opens with the \"History\" button, and \"Tap the"
 " card on the turnstile\" finds the card without typing its number."
@@ -743,7 +766,7 @@ msgstr ""
 "„Проверка на карта“: историята вече се отваря с бутона „История“, а „Чекирай"
 " картата на турникета“ намира картата, без да се пише номерът ѝ."
 
-#: STORA/core/whats_new.py:34
+#: STORA/core/whats_new.py:36
 msgid ""
 "Barcode scanners that end a code with Tab instead of Enter now work "
 "everywhere, even when the cursor is not in the search box."
@@ -751,7 +774,7 @@ msgstr ""
 "Скенери, които завършват баркода с Tab вместо Enter, вече работят навсякъде,"
 " дори когато курсорът не е в полето за търсене."
 
-#: STORA/core/whats_new.py:41
+#: STORA/core/whats_new.py:43
 msgid ""
 "Excel import of a delivery: the delivery and sell prices in the file are now"
 " used for products that already exist too, instead of the old prices."
@@ -759,7 +782,7 @@ msgstr ""
 "Импорт на доставка от Excel: доставната и продажната цена от файла вече се "
 "взимат и за съществуващи продукти, вместо старите цени."
 
-#: STORA/core/whats_new.py:48
+#: STORA/core/whats_new.py:50
 msgid ""
 "Products: select products and add them to a new or an existing price list "
 "from the \"Load into\" menu."
@@ -767,7 +790,7 @@ msgstr ""
 "Продукти: маркирай продукти и ги добави в нова или съществуваща ценова листа"
 " от менюто „Зареди в...“."
 
-#: STORA/core/whats_new.py:55
+#: STORA/core/whats_new.py:57
 msgid ""
 "Tables: shorter price headers (\"Del. price\", \"Sell price\"); the hint "
 "under the delivery table is now behind a \"?\" button."
@@ -775,7 +798,7 @@ msgstr ""
 "Таблиците: по-кратки заглавия на цените („Дост. цена“, „Прод. цена“); "
 "пояснението под таблицата на доставката вече е зад бутон „?“."
 
-#: STORA/core/whats_new.py:57
+#: STORA/core/whats_new.py:59
 msgid ""
 "Deliveries, write-offs and scrap: the products table looks like the Products"
 " list, keeps its own scroll, and remembers the columns you chose."
@@ -783,18 +806,18 @@ msgstr ""
 "Доставки, изписване и брак: таблицата с продуктите изглежда като списъка "
 "„Продукти“, превърта се отделно и помни избраните колони."
 
-#: STORA/core/whats_new.py:59
+#: STORA/core/whats_new.py:61
 msgid ""
 "After a scan, the table scrolls to that product and it lights up for a "
 "moment."
 msgstr ""
 "След сканиране таблицата отива на този продукт и той светва за момент."
 
-#: STORA/core/whats_new.py:60
+#: STORA/core/whats_new.py:62
 msgid "The Full Screen button of a delivery works again."
 msgstr "Бутонът „Цял екран“ в доставката отново работи."
 
-#: STORA/core/whats_new.py:61
+#: STORA/core/whats_new.py:63
 msgid ""
 "Refund a Sale: the keyboard button sits inside the search box again, and the"
 " table fits the page."
@@ -802,7 +825,7 @@ msgstr ""
 "Сторниране на продажба: бутонът за клавиатура отново е в полето за търсене, "
 "а таблицата се събира в страницата."
 
-#: STORA/core/whats_new.py:62
+#: STORA/core/whats_new.py:64
 msgid ""
 "Fiscal reports: a new, clearer screen. The result of each report shows right"
 " under it, and the period report has quick buttons for this month, last "
@@ -812,7 +835,7 @@ msgstr ""
 "точно под него, а отчетът за период има бързи бутони за този месец, миналия "
 "месец и тази година."
 
-#: STORA/core/whats_new.py:64
+#: STORA/core/whats_new.py:66
 msgid ""
 "Deliveries, write-offs and scrap: scanning a barcode while a quantity box is"
 " open now adds 1 to that product, instead of typing the barcode in as the "
@@ -822,7 +845,7 @@ msgstr ""
 " е отворено, вече добавя 1 бройка към продукта, вместо да записва баркода "
 "като количество."
 
-#: STORA/core/whats_new.py:66
+#: STORA/core/whats_new.py:68
 msgid ""
 "After you scan a new product, the cursor waits in its quantity box, so you "
 "can type the count straight away."
@@ -830,14 +853,14 @@ msgstr ""
 "След сканиране на нов продукт курсорът остава в полето за количество и "
 "можете веднага да напишете бройката."
 
-#: STORA/core/whats_new.py:68
+#: STORA/core/whats_new.py:70
 msgid ""
 "Enter on the last box of a row takes you back to the search box for the next"
 " product."
 msgstr ""
 "Enter на последното поле в реда ви връща в търсачката за следващия продукт."
 
-#: STORA/core/whats_new.py:69
+#: STORA/core/whats_new.py:71
 msgid ""
 "The hidden character some barcode scanners send before every code no longer "
 "breaks the scan."
@@ -845,14 +868,14 @@ msgstr ""
 "Скритият символ, който някои баркод четци пращат пред всеки код, вече не "
 "обърква сканирането."
 
-#: STORA/core/whats_new.py:75
+#: STORA/core/whats_new.py:77
 msgid ""
 "The database is backed up to OneDrive automatically every hour, whenever "
 "something has changed."
 msgstr ""
 "Базата се архивира автоматично в OneDrive на всеки час, когато има промени."
 
-#: STORA/core/whats_new.py:81
+#: STORA/core/whats_new.py:83
 msgid ""
 "New \"All refunds\" list, showing whether the fiscal receipt of each refund "
 "was printed."
@@ -860,7 +883,7 @@ msgstr ""
 "Нов списък „Всички сторна“, който показва дали фискалният бон на всяко "
 "сторно е отпечатан."
 
-#: STORA/core/whats_new.py:82
+#: STORA/core/whats_new.py:84
 msgid ""
 "A refund whose fiscal receipt did not print now says why, and has a button "
 "to print it."
@@ -868,7 +891,7 @@ msgstr ""
 "Сторно, чийто фискален бон не е излязъл, вече показва причината и има бутон "
 "за отпечатване."
 
-#: STORA/core/whats_new.py:83
+#: STORA/core/whats_new.py:85
 msgid ""
 "X report now sends the fiscal device its own \"report without reset\" "
 "command."
@@ -876,7 +899,7 @@ msgstr ""
 "X отчетът вече праща към фискалния апарат неговата собствена команда „отчет "
 "без нулиране“."
 
-#: STORA/core/whats_new.py:89
+#: STORA/core/whats_new.py:91
 msgid ""
 "Deliveries, write-offs and scrap: up to 3 open at the same time. Switch "
 "between them with the 1/2/3 buttons next to the title."
@@ -884,14 +907,14 @@ msgstr ""
 "Доставка, изписване и брак: до 3 отворени едновременно. Превключвате между "
 "тях с бутоните 1/2/3 до заглавието."
 
-#: STORA/core/whats_new.py:91
+#: STORA/core/whats_new.py:93
 msgid ""
 "Closing a delivery or a sale that still has products in it now asks first."
 msgstr ""
 "Затваряне на доставка или продажба, в която има продукти, вече пита за "
 "потвърждение."
 
-#: STORA/core/whats_new.py:92
+#: STORA/core/whats_new.py:94
 msgid ""
 "Products added from an Excel import stay in the delivery after a failed save"
 " or a page reload."
@@ -899,7 +922,7 @@ msgstr ""
 "Продуктите от импорт от Excel остават в доставката след неуспешен запис или "
 "презареждане на страницата."
 
-#: STORA/core/whats_new.py:98
+#: STORA/core/whats_new.py:100
 msgid ""
 "Products: a \"Clear filters\" button, so a filter on a hidden column cannot "
 "hide products unnoticed."
@@ -907,14 +930,14 @@ msgstr ""
 "Продукти: бутон „Изчисти филтрите“, за да не може филтър на скрита колона "
 "незабелязано да крие продукти."
 
-#: STORA/core/whats_new.py:99
+#: STORA/core/whats_new.py:101
 msgid ""
 "Excel import: new VAT group column. Left empty, the product gets group Б."
 msgstr ""
 "Импорт от Excel: нова колона „ДДС група“. Ако е празна, продуктът получава "
 "група Б."
 
-#: STORA/core/whats_new.py:105
+#: STORA/core/whats_new.py:107
 msgid ""
 "Products: set an attribute (color, size...) for many selected products at "
 "once."
@@ -922,7 +945,7 @@ msgstr ""
 "Продукти: задаване на атрибут (цвят, размер...) на много избрани продукти "
 "наведнъж."
 
-#: STORA/core/whats_new.py:106
+#: STORA/core/whats_new.py:108
 msgid ""
 "Products: the actions for selected products fit on one row, and \"Load "
 "into\" is a single menu."
@@ -930,7 +953,7 @@ msgstr ""
 "Продукти: действията за избраните продукти се събират на един ред, а „Зареди"
 " в“ е едно меню."
 
-#: STORA/core/whats_new.py:107
+#: STORA/core/whats_new.py:109
 msgid ""
 "Excel import: two new products with the same name or barcode in one file no "
 "longer stop the whole delivery."
@@ -938,7 +961,7 @@ msgstr ""
 "Импорт от Excel: два нови продукта с еднакво име или баркод в един файл вече"
 " не спират цялата доставка."
 
-#: STORA/core/whats_new.py:114
+#: STORA/core/whats_new.py:116
 msgid ""
 "Product attributes can be filled in from the Excel import and edited "
 "directly in the Products list."

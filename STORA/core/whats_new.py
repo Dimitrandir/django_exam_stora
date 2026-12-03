@@ -22,6 +22,8 @@ WHATS_NEW = [
         'points': [
             _('New "Card check" screen (Sales menu): scan a pool card and see its passes, visits left and its '
               'whole history of entries, exits and instructor checks. It needs the turnstile program to be running.'),
+            _('Card check: touch a card to the reader on the desk and the screen opens it by itself, no typing. '
+              'Next to the code box you see whether the reader is ready.'),
             _('Card check: a card with an instructor service shows its trainers as buttons. One tap checks the '
               'trainer in, takes off one training and opens the turnstile for that card until the end of the day.'),
             _('Card check: the history now opens with the "History" button, and "Tap the card on the turnstile" '

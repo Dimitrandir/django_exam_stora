@@ -71,3 +71,37 @@ class InstructorCheck(models.Model):
 
     def __str__(self):
         return f'{self.card_code} {self.trainer_name} {self.created_at:%d.%m.%Y %H:%M}'
+
+
+class DeskReaderTap(models.Model):
+    """A card touched to the desk reader. Written by `manage.py desk_reader`
+    (the program that holds the reader's COM port), read by the Card check
+    page, which opens the card by itself."""
+    code = models.CharField(_('card'), max_length=24)
+    read_at = models.DateTimeField(_('time'), auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-id']
+        verbose_name = _('desk reader tap')
+        verbose_name_plural = _('desk reader taps')
+
+    def __str__(self):
+        return f'{self.code} {self.read_at:%d.%m.%Y %H:%M:%S}'
+
+
+class DeskReaderState(models.Model):
+    """One row (pk=1): is the desk reader program running and does the reader
+    answer. `seen_at` is refreshed every few seconds while all is well, so a
+    stopped program shows up as an old `seen_at`."""
+    PORT_BUSY = 'port_busy'
+    NO_ANSWER = 'no_answer'
+    ERROR = 'error'
+    PROBLEM_CHOICES = [(PORT_BUSY, 'port busy'), (NO_ANSWER, 'no answer'), (ERROR, 'error')]
+
+    seen_at = models.DateTimeField(null=True, blank=True)
+    problem = models.CharField(max_length=20, choices=PROBLEM_CHOICES, blank=True)
+    detail = models.CharField(max_length=200, blank=True)
+    port = models.CharField(max_length=20, blank=True)
+
+    def __str__(self):
+        return f'{self.port} {self.problem or "ok"} {self.seen_at}'

@@ -21,8 +21,12 @@
             <span class="icon-btn__icon"><span class="icon-btn__glyph icon-btn__glyph--search"></span></span>
             <span class="icon-btn__label">{% translate "Check" %}</span>
         </button>
-        <button type="button" class="pill-btn pill-btn--outline" id="card-tap-btn">{% translate "Tap the card on the turnstile" %}</button>
+        <button type="button" class="pill-btn pill-btn--outline" id="card-tap-btn"{% if desk_reader == 'ok' %} hidden{% endif %}>{% translate "Tap the card on the turnstile" %}</button>
         <span class="card-tap-status" id="card-tap-status" role="status"></span>
+        <span class="desk-reader-chip desk-reader-chip--{{ desk_reader }}" id="desk-reader-chip" role="status"{% if desk_reader == 'off' %} hidden{% endif %}>
+            <span class="desk-reader-chip__dot" aria-hidden="true"></span>
+            <span class="desk-reader-chip__text" id="desk-reader-text">{% if desk_reader == 'ok' %}{% translate "Desk reader ready: touch a card" %}{% else %}{{ desk_reader_message }}{% endif %}</span>
+        </span>
     </form>
 
     {% if error %}
@@ -111,9 +115,49 @@ document.querySelectorAll('.coach-panel__form').forEach(function (form) {
     });
 });
 
-// "Tap the card on the turnstile": the desk reader is not used yet, so the
-// card is touched to T1 (the turnstile refuses or lets it through as
-// usual) and the code is taken from MISTd's event log.
+// The desk reader: `manage.py desk_reader` (its own service) writes every
+// touched card to STORA; this page asks about twice a second and opens the
+// newest card by itself. The same answer says whether the reader works --
+// when it does not, the turnstile button below is the way to get the card.
+(function () {
+    var url = '{% url "desk_reader_card" %}';
+    var chip = document.getElementById('desk-reader-chip');
+    var text = document.getElementById('desk-reader-text');
+    var tapBtn = document.getElementById('card-tap-btn');
+    var lastId = {{ desk_last_id|default:0 }};
+    var state = '{{ desk_reader }}';
+    var leaving = false, busy = false;
+    function show(res) {
+        if (res.reader === state && (res.reader !== 'down' || text.textContent === res.message)) { return; }
+        state = res.reader;
+        chip.hidden = state === 'off';
+        chip.className = 'desk-reader-chip desk-reader-chip--' + state;
+        text.textContent = state === 'ok' ? '{% translate "Desk reader ready: touch a card" %}' : res.message;
+        tapBtn.hidden = state === 'ok';
+    }
+    function poll() {
+        if (leaving || busy || document.hidden) { return; }
+        busy = true;
+        fetch(url + '?after=' + lastId, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (res) {
+            busy = false;
+            if (res.error) { return; }
+            show(res);
+            lastId = Math.max(lastId, res.last_id);
+            if (res.code) {
+                leaving = true;
+                window.location = '?code=' + encodeURIComponent(res.code);
+            }
+        }).catch(function () { busy = false; });
+    }
+    // A form sent from this page (a trainer tapped) must not be cut short
+    // by a card opening at the same moment.
+    document.addEventListener('submit', function () { leaving = true; });
+    setInterval(poll, 500);
+})();
+
+// "Tap the card on the turnstile": when there is no desk reader (or it does
+// not work), the card is touched to T1 (the turnstile refuses or lets it
+// through as usual) and the code is taken from MISTd's event log.
 (function () {
     var btn = document.getElementById('card-tap-btn');
     var status = document.getElementById('card-tap-status');

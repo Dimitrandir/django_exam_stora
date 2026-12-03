@@ -4454,6 +4454,57 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
     color: #5b6670;
 }
 
+/* Desk reader state next to the code box: a soft pill with a dot. Green and
+   breathing = touch a card; red = the reader cannot be used, and the
+   "Tap the card on the turnstile" button comes back. */
+.desk-reader-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #1f2a30;
+    background: #eef2f4;
+}
+
+.desk-reader-chip__dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: #8a949b;
+    flex: none;
+}
+
+.desk-reader-chip--ok {
+    color: var(--brand-green-deep);
+    background: #e7f4ec;
+}
+
+.desk-reader-chip--ok .desk-reader-chip__dot {
+    background: var(--brand-green-deep);
+    animation: desk-reader-breathe 1.8s ease-in-out infinite;
+}
+
+.desk-reader-chip--down {
+    color: #8a1f2b;
+    background: #fbeaec;
+}
+
+.desk-reader-chip--down .desk-reader-chip__dot {
+    background: #b02a37;
+}
+
+@keyframes desk-reader-breathe {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(31, 122, 77, 0.45); }
+    50% { box-shadow: 0 0 0 0.35rem rgba(31, 122, 77, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .desk-reader-chip--ok .desk-reader-chip__dot { animation: none; }
+}
+
 /* Instructor check: one panel per instructor right that can be checked now.
    The trainer buttons are big on purpose -- they are tapped on a touch
    screen, often while talking to the client. */
