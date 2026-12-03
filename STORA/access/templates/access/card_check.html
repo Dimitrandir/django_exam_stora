@@ -12,7 +12,12 @@
 
 {% block content %}
 <div class="card-check">
-    <h1>{% translate "Card check" %}</h1>
+    <div class="d-flex justify-content-between align-items-center">
+        <h1>{% translate "Card check" %}</h1>
+        {% if perms.sales.add_saleattributes %}
+            <a href="{% url 'sale_add' %}" class="pill-btn pill-btn--outline">{% translate "Back to Sales" %}</a>
+        {% endif %}
+    </div>
 
     <form method="get" id="card-check-form" class="card-check-form">
         <input type="search" name="code" value="{{ code }}" class="pill-input" id="card-check-code"
