@@ -100,6 +100,10 @@
                         <li><a class="dropdown-item" href="{% url 'sales_report' %}">{% translate "Sales report" %}</a></li>
                         {% endif %}
                         <li><a class="dropdown-item" href="{% url 'sales_quantity_report' %}">{% translate "Sales quantity report" %}</a></li>
+                        {% if perms.sales.add_saleattributes %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'card_check' %}">{% translate "Card check" %}</a></li>
+                        {% endif %}
                     </ul>
                 </li>
 

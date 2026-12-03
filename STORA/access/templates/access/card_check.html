@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% load static cache_bust i18n %}
+
+{% block title %}STORA - {% translate "Card check" %}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/tabulator/tabulator_bootstrap5.min.css' %}">
+{% endblock %}
+
+{% block main_class %}main-wide{% endblock %}
+{% block container_class %}container-fluid{% endblock %}
+
+{% block content %}
+<div class="card-check">
+    <h1>{% translate "Card check" %}</h1>
+
+    <form method="get" id="card-check-form" class="card-check-form">
+        <input type="search" name="code" value="{{ code }}" class="pill-input" id="card-check-code"
+               placeholder="{% translate "Scan the card or type its code" %}" autocomplete="off" autofocus>
+        <button type="submit" class="icon-btn icon-btn--outline icon-btn--sm">
+            <span class="icon-btn__icon"><span class="icon-btn__glyph icon-btn__glyph--search"></span></span>
+            <span class="icon-btn__label">{% translate "Check" %}</span>
+        </button>
+    </form>
+
+    {% if error %}
+        <p class="card-check-error" role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if overview %}
+        {% if not overview.rights and not overview.history %}
+            <p class="card-check-error" role="status">{% blocktranslate with code=overview.code %}Card {{ code }} is not in the turnstile program. It has never been sold or used.{% endblocktranslate %}</p>
+        {% else %}
+            <section class="card-check-summary {% if overview.has_active %}card-check-summary--ok{% else %}card-check-summary--no{% endif %}"
+                     aria-label="{% translate "Card" %}">
+                <div class="card-check-summary__verdict">
+                    {% if overview.has_active %}{% translate "Has an active pass" %}{% else %}{% translate "No active pass" %}{% endif %}
+                </div>
+                <div class="card-check-summary__who">
+                    <span class="card-check-summary__code">{{ overview.code }}</span>
+                    {% if overview.card %}
+                        <span class="card-check-summary__name">{{ overview.card.name|default:_("No name") }}</span>
+                        <span class="card-check-summary__issued">{% blocktranslate with date=overview.card.issued %}Issued {{ date }}{% endblocktranslate %}</span>
+                        {% if overview.card.cancelled %}<span class="card-check-summary__cancelled">{% translate "Cancelled" %}</span>{% endif %}
+                    {% endif %}
+                </div>
+            </section>
+
+            {{ rights_data|json_script:"card-rights-data" }}
+            <div id="card-rights-card" class="data-table-card tabulator-classic">
+                <div id="card-rights-table" class="tabulator-classic"></div>
+            </div>
+
+            {{ history_data|json_script:"card-history-data" }}
+            <div id="card-history-card" class="data-table-card tabulator-classic">
+                <div id="card-history-table" class="tabulator-classic"></div>
+            </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// A scanner ends the code with Enter (or with Tab, which scanner-tab-enter.js
+// turns into a synthetic Enter -- that one does not submit a form by
+// itself), so Enter in the code box always submits explicitly.
+document.getElementById('card-check-code').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        if (this.value.trim()) { document.getElementById('card-check-form').submit(); }
+    }
+});
+// After a check the code stays selected, so the next scan replaces it.
+document.getElementById('card-check-code').select();
+</script>
+{% if overview and overview.rights or overview and overview.history %}
+<script src="{% static 'vendor/sheetjs/xlsx.full.min.js' %}"></script>
+<script src="{% static 'vendor/tabulator/tabulator.min.js' %}"></script>
+<script src="{% static_v 'js/data-table.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    function statusFormatter(cell) {
+        var row = cell.getData();
+        return '<span class="card-right-status card-right-status--' + row.status + '">' + cell.getValue() + '</span>';
+    }
+    function leftFormatter(cell) {
+        var row = cell.getData();
+        return row.left + ' {% translate "of" %} ' + row.bought;
+    }
+    function todayFormatter(cell) {
+        var row = cell.getData();
+        return row.per_day ? (row.left_today + ' {% translate "of" %} ' + row.per_day) : '{% translate "no limit" %}';
+    }
+    function eventFormatter(cell) {
+        var row = cell.getData();
+        return '<span class="card-event card-event--' + row.event + '">' + cell.getValue() + '</span>';
+    }
+
+    var rights = initExcelStyleTable('#card-rights-table', 'card-rights-data', [
+        {title: '{% translate "Status" %}', field: 'status_label', width: 130, formatter: statusFormatter},
+        {title: '{% translate "Kind" %}', field: 'kind_label', width: 110},
+        {title: '{% translate "Service" %}', field: 'service', minWidth: 180, widthGrow: 2},
+        {title: '{% translate "From" %}', field: 'valid_from', width: 110},
+        {title: '{% translate "To" %}', field: 'valid_to', width: 110},
+        {title: '{% translate "Visits left" %}', field: 'left', width: 120, hozAlign: 'right', formatter: leftFormatter},
+        {title: '{% translate "Left today" %}', field: 'left_today', width: 120, hozAlign: 'right', formatter: todayFormatter},
+        {title: '{% translate "Type" %}', field: 'service_type', width: 190, visible: false},
+    ], {placeholder: '{% translate "No rights on this card." %}'});
+    var rightsTitle = document.createElement('span');
+    rightsTitle.className = 'data-table-card__toolbar-title';
+    rightsTitle.textContent = '{% translate "Rights on the card" %}';
+    attachTableExportToToolbar(rights, '#card-rights-card', 'card_{{ overview.code }}_rights.xlsx', '{% translate "Rights" %}', [], rightsTitle);
+
+    var history = initExcelStyleTable('#card-history-table', 'card-history-data', [
+        {title: '{% translate "Date" %}', field: 'date', width: 110},
+        {title: '{% translate "Time" %}', field: 'time', width: 95},
+        {title: '{% translate "Event" %}', field: 'event_label', width: 190, formatter: eventFormatter},
+        {title: '{% translate "Details" %}', field: 'detail', minWidth: 160, widthGrow: 2},
+        {title: '{% translate "Service" %}', field: 'service', minWidth: 160, widthGrow: 2},
+        {title: '{% translate "Turnstile" %}', field: 'place', width: 100},
+    ], {placeholder: '{% translate "Nothing has happened with this card yet." %}'});
+    var historyTitle = document.createElement('span');
+    historyTitle.className = 'data-table-card__toolbar-title';
+    historyTitle.textContent = '{% translate "History" %}';
+    attachTableExportToToolbar(history, '#card-history-card', 'card_{{ overview.code }}_history.xlsx', '{% translate "History" %}', [], historyTitle);
+});
+</script>
+{% endif %}
+{% endblock %}

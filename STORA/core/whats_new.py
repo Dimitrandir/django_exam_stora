@@ -18,6 +18,13 @@ RECENT_DAYS = 7
 
 WHATS_NEW = [
     {
+        'date': date(2026, 12, 3),
+        'points': [
+            _('New "Card check" screen (Sales menu): scan a pool card and see its passes, visits left and its '
+              'whole history of entries, exits and instructor checks. It needs the turnstile program to be running.'),
+        ],
+    },
+    {
         'date': date(2026, 11, 26),
         'points': [
             _('Barcode scanners that end a code with Tab instead of Enter now work everywhere, even when the cursor '

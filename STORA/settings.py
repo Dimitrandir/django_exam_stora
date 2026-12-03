@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'STORA.revisions',
     'STORA.pricelists',
     'STORA.orders',
+    'STORA.access',
 ]
 
 MIDDLEWARE = [
@@ -273,6 +274,12 @@ FISCAL_OPERATOR_PASSWORD = os.environ.get('FISCAL_OPERATOR_PASSWORD', '1')
 # 'STORA.sales.fiscal' logger entry below, which this depends on to
 # actually reach the console/log file.
 FISCAL_DEBUG = os.environ.get('FISCAL_DEBUG', 'False') == 'True'
+
+# Turnstile program MISTd (RACS/MIST by Request Ltd.) -- STORA reads cards
+# from its REST API, see STORA.access.mist. It runs on the reception PC, no
+# login. When the service is not running the Card check screen says so.
+MIST_API_URL = os.environ.get('MIST_API_URL', 'http://127.0.0.1:8989/client')
+MIST_API_TIMEOUT = float(os.environ.get('MIST_API_TIMEOUT', '5'))
 
 # Database backup (`manage.py backup_db`, see DEPLOYMENT.md section 8). Task
 # Scheduler runs the command often (every 15 min); the command itself decides

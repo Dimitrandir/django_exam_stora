@@ -4332,3 +4332,116 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
 .fiscal-page > .fiscal-status {
     margin: 0 0 1.25rem;
 }
+
+/* Card check (access/card_check.html). The one loud element is the verdict
+   strip: green "has an active pass" / red "no active pass", readable from a
+   step away while the cashier hands the card back. Everything else is the
+   usual table card. */
+.card-check-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+}
+
+.card-check-form input.pill-input {
+    width: min(100%, 320px) !important;
+    font-size: 1.15rem;
+    letter-spacing: 0.04em;
+}
+
+.card-check-error {
+    padding: 0.85rem 1.1rem;
+    border-radius: 16px;
+    background: #fff4e5;
+    color: #8a4b08;
+    max-width: 60ch;
+}
+
+.card-check-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    border-radius: 20px;
+    overflow: hidden;
+    margin-bottom: 1.25rem;
+    background: #fff;
+    box-shadow: 0 2px 10px rgba(30, 60, 90, 0.08);
+}
+
+.card-check-summary__verdict {
+    display: flex;
+    align-items: center;
+    padding: 1rem 1.5rem;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.card-check-summary--ok .card-check-summary__verdict {
+    background: linear-gradient(135deg, var(--brand-green-light), var(--brand-green-deep));
+}
+
+.card-check-summary--no .card-check-summary__verdict {
+    background: #b02a37;
+}
+
+.card-check-summary__who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1.25rem;
+    padding: 1rem 1.5rem;
+}
+
+.card-check-summary__code {
+    font-size: 1.35rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--brand-blue-deep);
+}
+
+.card-check-summary__name {
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.card-check-summary__issued {
+    color: #5b6670;
+}
+
+.card-check-summary__cancelled {
+    color: #b02a37;
+    font-weight: 700;
+}
+
+.card-check .data-table-card {
+    margin-bottom: 1.25rem;
+}
+
+.card-right-status--active {
+    color: var(--brand-green-deep);
+    font-weight: 700;
+}
+
+.card-right-status--expired,
+.card-right-status--used_up,
+.card-right-status--cancelled {
+    color: #7a828a;
+}
+
+.card-right-status--not_yet {
+    color: #b45309;
+    font-weight: 600;
+}
+
+.card-event--deny {
+    color: #b02a37;
+    font-weight: 600;
+}
+
+.card-event--check {
+    color: var(--brand-blue-deep);
+    font-weight: 600;
+}

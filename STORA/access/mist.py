@@ -1,0 +1,131 @@
+"""Small read-only client for the MISTd service (the turnstile program, RACS/MIST
+by Request Ltd.) that runs on the reception PC.
+
+STORA never opens MISTd's own database file -- it only talks to the service's
+REST API (mORMot, http://127.0.0.1:8989/client by default, no login). See
+/mnt/project-files/analysis/RACS_*.md in the project files for how the API and
+the tables were worked out (the test scripts in racs-test/ use the same calls).
+
+Only reading for now. Writing (new card, instructor check) comes in later
+steps and will live here too.
+"""
+import json
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime
+
+from django.conf import settings
+
+# MISTd keeps every date/time as a "TTimeLog": one 64-bit integer with the
+# parts packed as bits (local time of the reception PC, no time zone).
+# This is the value MISTd itself uses for "no date".
+TIMELOG_EMPTY = 132875550720
+
+# A wristband/card code is a short hex string (e.g. 32005BBD23). Anything else
+# is refused before it gets anywhere near the `where=` SQL text of the API.
+TAG_CODE_RE = re.compile(r'^[0-9A-Fa-f]{4,24}$')
+
+
+class MistError(Exception):
+    """MISTd could not be reached or gave an answer we could not read."""
+
+
+def timelog_to_datetime(value):
+    """TTimeLog integer -> naive datetime (reception-PC local time), or None."""
+    if value in (None, '', 0):
+        return None
+    value = int(value)
+    if value == TIMELOG_EMPTY:
+        return None
+    try:
+        return datetime(
+            value >> 26,
+            ((value >> 22) & 15) + 1,
+            ((value >> 17) & 31) + 1,
+            (value >> 12) & 31,
+            (value >> 6) & 63,
+            value & 63,
+        )
+    except ValueError:
+        return None
+
+
+def datetime_to_timelog(dt):
+    """Naive datetime -> TTimeLog integer (the reverse of timelog_to_datetime)."""
+    return ((dt.year << 26) | ((dt.month - 1) << 22) | ((dt.day - 1) << 17)
+            | (dt.hour << 12) | (dt.minute << 6) | dt.second)
+
+
+def rows_from_response(data):
+    """mORMot answers either with a list of objects, or (for bigger results)
+    in a compact form {"fieldCount": n, "values": [names..., row1..., row2...]}.
+    Both become a list of dicts."""
+    if data is None:
+        return []
+    if isinstance(data, dict) and 'fieldCount' in data:
+        n = data['fieldCount']
+        values = data.get('values') or []
+        names = values[:n]
+        return [dict(zip(names, values[i:i + n])) for i in range(n, len(values), n)]
+    if isinstance(data, dict):
+        return [data]
+    return list(data)
+
+
+def parse_more(text):
+    """The `More` columns hold JSON, but MISTd sometimes repeats a key
+    ({"reason": "anti-rep", "reason": "no-tag"}). Returns (dict, list of
+    every value of "reason" in order) -- json.loads alone would keep only the
+    last reason."""
+    if not text:
+        return {}, []
+    reasons = []
+
+    def hook(pairs):
+        for key, val in pairs:
+            if key == 'reason':
+                reasons.append(val)
+        return dict(pairs)
+
+    try:
+        data = json.loads(text, object_pairs_hook=hook)
+    except ValueError:
+        return {}, []
+    return (data if isinstance(data, dict) else {}), reasons
+
+
+class MistClient:
+    def __init__(self, base_url=None, timeout=None):
+        self.base_url = (base_url or settings.MIST_API_URL).rstrip('/')
+        self.timeout = timeout or settings.MIST_API_TIMEOUT
+
+    def _get(self, path, params=None):
+        url = f'{self.base_url}/{path}'
+        if params:
+            url += '?' + urllib.parse.urlencode(params)
+        try:
+            with urllib.request.urlopen(url, timeout=self.timeout) as response:
+                body = response.read().decode('utf-8')
+        except (urllib.error.URLError, OSError) as exc:
+            raise MistError(f'MISTd is not reachable at {self.base_url} -- {exc}') from exc
+        if not body.strip():
+            return None
+        try:
+            return json.loads(body)
+        except ValueError as exc:
+            raise MistError(f'MISTd sent an answer that is not JSON for {path}.') from exc
+
+    def query(self, table, where, select='*'):
+        """GET /<table>?select=..&where=.. -> list of dicts. `where` is SQL
+        text for MISTd's own database: only ever build it from values we have
+        checked (numbers, TAG_CODE_RE codes), never from raw user input."""
+        return rows_from_response(self._get(table, {'select': select, 'where': where}))
+
+    def is_running(self):
+        try:
+            self._get('DriverIsActive')
+        except MistError:
+            return False
+        return True
