@@ -9,11 +9,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_noop
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST
 
-from .mist import MistError
+from .mist import TAG_CODE_RE, MistError
 from .models import Trainer
-from .services import CheckRefused, card_overview, check_instructor, desk_reader_poll, last_tapped_card
+from .services import (CheckRefused, card_overview, check_instructor, desk_reader_poll, find_cards_by_name,
+                       last_tapped_card, name_search_words)
 
 
 def reception_now():
@@ -27,29 +29,57 @@ MIST_DOWN = gettext_noop('The turnstile program (MISTd) is not answering, so the
               'It has to be running as a service on the reception PC.')
 
 
+# Same-origin framing: the cash register opens this page in its own window.
+@xframe_options_sameorigin
 @login_required
 @permission_required('sales.add_saleattributes', raise_exception=True)
 def card_check(request):
     """Card check: scan a wristband, see its rights, check an instructor.
     The history is there too, behind a button."""
     code = (request.GET.get('code') or '').strip()
-    context = {'code': code, 'overview': None, 'error': None}
+    # embed=1: opened inside the cash register's window (sale_add), so no
+    # menu bar and no way off the page -- the cart stays where it was.
+    context = {'code': code, 'overview': None, 'error': None, 'embedded': request.GET.get('embed') == '1'}
     desk = desk_reader_poll()
     context['desk_reader'] = desk['reader']
     context['desk_reader_message'] = desk['message']
     context['desk_last_id'] = desk['last_id']
     if code:
         try:
-            overview = card_overview(code, reception_now())
-        except ValueError:
-            context['error'] = _('"%(code)s" is not a card code. Scan the card again.') % {'code': code}
+            _fill_card_check(context, code, reception_now())
         except MistError:
             context['error'] = _(MIST_DOWN)
-        else:
-            context['overview'] = overview
-            context['rights_data'] = overview['rights']
-            context['history_data'] = overview['history']
     return render(request, 'access/card_check.html', context)
+
+
+def _fill_card_check(context, text, now):
+    """The box takes a card code or a holder's name (a customer who forgot
+    the card). A code opens the card; a name lists the matching cards, and a
+    single match opens straight away. A word that only looks like a code
+    ("Dade" is hex too) and finds no card is tried as a name."""
+    is_code = bool(TAG_CODE_RE.match(text))
+    if is_code:
+        overview = card_overview(text, now)
+        has_digit = any(ch.isdigit() for ch in text)
+        if overview['rights'] or overview['history'] or has_digit:
+            _show_overview(context, overview)
+            return
+    if not name_search_words(text):
+        context['error'] = _('Write at least 2 letters of the name, or scan the card.')
+        return
+    found = find_cards_by_name(text, now)
+    if len(found) == 1:
+        _show_overview(context, card_overview(found[0]['code'], now))
+        return
+    context['name_searched'] = True
+    context['name_search'] = text
+    context['name_results'] = found
+
+
+def _show_overview(context, overview):
+    context['overview'] = overview
+    context['rights_data'] = overview['rights']
+    context['history_data'] = overview['history']
 
 
 @login_required
@@ -73,7 +103,10 @@ def instructor_check(request):
                                         'of the day.') % {'trainer': trainer.name})
         else:
             messages.success(request, _('%(trainer)s checked.') % {'trainer': trainer.name})
-    return redirect(reverse('card_check') + '?' + urlencode({'code': code}))
+    params = {'code': code}
+    if request.POST.get('embed') == '1':
+        params['embed'] = '1'
+    return redirect(reverse('card_check') + '?' + urlencode(params))
 
 
 @login_required

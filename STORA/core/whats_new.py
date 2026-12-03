@@ -20,8 +20,10 @@ WHATS_NEW = [
     {
         'date': date(2026, 12, 3),
         'points': [
-            _('The register has a "Card check" button at the bottom, next to "Refund", and the card check '
-              'screen has "Back to Sales".'),
+            _('The register has a "Card check" button at the bottom. It opens over the cart, so the sale you '
+              'are working on stays as it is.'),
+            _('Card check: a forgotten card can be found by the name. Type part of the name, in any order, and tap '
+              'the right card in the list.'),
             _('Pool cards are sold at the register: tap the "Посещения" shortcut, pick a package, touch the card to '
               'the reader and write the name if the package needs one. The card and anything else, like water, go '
               'on one receipt.'),

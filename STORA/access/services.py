@@ -15,6 +15,7 @@ database copies, see analysis/RACS_база_данни.md and RACS_рецепт�
   PassingDir 0 = in, 1 = out, Destination = the SaleDocumentRows id used.
 """
 import json
+import re
 import socket
 from datetime import datetime, time
 
@@ -437,3 +438,61 @@ def desk_reader_poll(after_id=None, now=None):
             and (now - last.read_at).total_seconds() <= DESK_TAP_FRESH:
         result['code'] = last.code
     return result
+
+
+NAME_SEARCH_LIMIT = 25
+NAME_SEARCH_MIN = 2
+_NAME_JUNK_RE = re.compile(r"[^\w\s.-]", re.UNICODE)
+
+
+def name_search_words(text):
+    """The words of a name query, cleaned for MISTd's SQL: only letters,
+    digits, '.', '-' survive (no quotes, so nothing can break out of the
+    LIKE string). Words shorter than 2 letters are dropped."""
+    return [w for w in _NAME_JUNK_RE.sub(' ', text or '').split() if len(w) >= NAME_SEARCH_MIN]
+
+
+def _like_any_case(field, word):
+    # MISTd's SQLite compares Cyrillic case-sensitively (LIKE ignores case for
+    # Latin letters only), so the usual spellings of the word are tried.
+    variants = dict.fromkeys([word, word.lower(), word.upper(), word.capitalize()])
+    return '(' + ' OR '.join(f"{field} LIKE '%{v}%'" for v in variants) + ')'
+
+
+def find_cards_by_name(text, now, client=None):
+    """Cards whose holder name contains every word of `text` (for a customer
+    who forgot the card). Newest card first; at most NAME_SEARCH_LIMIT.
+    Each: entity id, name, codes on it, valid until, active flag.
+    Raises MistError if MISTd is down."""
+    words = name_search_words(text)
+    if not words:
+        return []
+    client = client or MistClient()
+    where = ' AND '.join(_like_any_case('EntName', w) for w in words)
+    entities = client.query('PassingEntities', f"EntType='card' AND {where} ORDER BY ID DESC LIMIT {NAME_SEARCH_LIMIT}",
+                            select='ID,EntName,EntSurname,EntDate,EntInvalid,More')
+    ids = _id_list(e.get('ID') for e in entities)
+    tags = client.query('AccessTags', f'PassingEntity IN ({ids})',
+                        select='ID,TagType,TagCode,PassingEntity,ValidFrom,ValidTo,VisitCount') if ids else []
+    by_entity = {}
+    for tag in tags:
+        by_entity.setdefault(_int(tag.get('PassingEntity')), []).append(tag)
+
+    found = []
+    for entity in entities:
+        own = by_entity.get(_int(entity.get('ID')), [])
+        codes = list(dict.fromkeys((t.get('TagCode') or '').upper() for t in own if t.get('TagCode')))
+        if not codes:
+            continue
+        ends = [d for d in (timelog_to_datetime(t.get('ValidTo')) for t in own) if d]
+        valid_to = max(ends) if ends else None
+        svc = [t for t in own if t.get('TagType') == 'svc']
+        active = not _int(entity.get('EntInvalid')) and any(
+            tag_status(t, entity, now) == 'active' or is_locked_pass(t, svc, now) for t in own)
+        more = parse_more(entity.get('More'))[0] or {}
+        name = (entity.get('EntName') or '').strip() or ((more.get('id') or {}).get('name') or '').strip()
+        found.append({'entity': _int(entity.get('ID')), 'name': name, 'codes': codes, 'code': codes[0],
+                      'valid_to': _fmt(valid_to, with_time=False), 'active': active,
+                      'issued': _fmt(timelog_to_datetime(entity.get('EntDate')), with_time=False)})
+    found.sort(key=lambda c: not c['active'])   # stable: active first, newest first inside each group
+    return found

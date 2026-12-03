@@ -264,7 +264,7 @@
             <button type="button" id="void-sale-btn" class="button-void-sale">{% translate "Void Sale" %}</button>
             <button type="button" id="complete-sale-btn" class="button-save">{% translate "Complete Sale" %}</button>
             <a href="{% url 'refund_find' %}" class="btn button-refund" role="button">{% translate "Refund" %}</a>
-            <a href="{% url 'card_check' %}" class="btn btn-outline-primary" role="button">{% translate "Card check" %}</a>
+            <button type="button" id="card-check-btn" class="button-card-check">{% translate "Card check" %}</button>
             <a href="{% url 'fiscal_reports' %}" class="btn btn-outline-secondary" role="button">{% translate "Fiscal Reports" %}</a>
         </footer>
     </form>
@@ -476,6 +476,25 @@
         </div>
     </div>
 
+    {% comment %}
+    Card check inside the cash register: the Card check page in an iframe
+    (?embed=1 = no menu bar), so the cart and the open tab stay as they are.
+    The page is loaded fresh each time the window opens.
+    {% endcomment %}
+    <div class="modal fade" id="cardCheckModal" tabindex="-1" aria-labelledby="card-check-title" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered card-check-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="card-check-title">{% translate "Card check" %}</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate "Close" %}"></button>
+                </div>
+                <div class="modal-body p-0">
+                    <iframe id="card-check-frame" class="card-check-frame" title="{% translate "Card check" %}"></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{ products_data|json_script:"products-data" }}
     {{ barcodes_data|json_script:"barcodes-data" }}
     {{ categories_data|json_script:"categories-data" }}
@@ -483,6 +502,23 @@
     {{ sale_draft|json_script:"sale-draft" }}
     {{ sale_items_initial|json_script:"sale-items-seed-data" }}
 
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const modalEl = document.getElementById('cardCheckModal');
+            const frame = document.getElementById('card-check-frame');
+            const checkUrl = '{% url "card_check" %}?embed=1';
+            document.getElementById('card-check-btn').addEventListener('click', () => {
+                frame.src = checkUrl;
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            });
+            modalEl.addEventListener('shown.bs.modal', () => frame.focus());
+            modalEl.addEventListener('hidden.bs.modal', () => {
+                frame.src = 'about:blank';   // stops the reader polling in the page
+                const search = document.getElementById('sale-item-search-input');
+                if (search) search.focus();
+            });
+        });
+    </script>
     <script src="{% static 'vendor/tabulator/tabulator.min.js' %}"></script>
     <script src="{% static_v 'js/data-table.js' %}"></script>
     <script src="{% static_v 'js/category-tree-picker.js' %}"></script>

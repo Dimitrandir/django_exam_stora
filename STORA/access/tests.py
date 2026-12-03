@@ -1,4 +1,5 @@
 import json
+import re
 import os
 import tempfile
 from datetime import datetime
@@ -14,7 +15,8 @@ from django.utils import translation
 from .mist import (TIMELOG_EMPTY, MistClient, MistError, datetime_to_timelog, parse_more,
                    rows_from_response, timelog_to_datetime)
 from .models import InstructorCheck, InstructorService, Trainer
-from .services import CheckRefused, card_overview, check_instructor, last_tapped_card
+from .services import (CheckRefused, card_overview, check_instructor, find_cards_by_name, last_tapped_card,
+                       name_search_words)
 
 User = get_user_model()
 
@@ -50,6 +52,16 @@ class FakeMist:
             after = int(where[3:].split()[0])
             rows = sorted([r for r in rows if r['ID'] > after and r.get('TagCode') and r.get('NodeName') != 'UI'],
                           key=lambda r: r['ID'])[:1]
+        elif where.startswith("EntType='card' AND ("):
+            # Name search: every (... OR ...) group needs one LIKE that hits EntName.
+            groups = re.findall(r"\(([^()]*)\)", where)
+            def hit(row):
+                return all(any(p in (row.get('EntName') or '') for p in re.findall(r"LIKE '%([^']*)%'", g))
+                           for g in groups)
+            rows = sorted([r for r in rows if r.get('EntType') == 'card' and hit(r)], key=lambda r: -r['ID'])
+        elif where.startswith('PassingEntity IN ('):
+            ids = {int(x) for x in where[len('PassingEntity IN ('):-1].split(',')}
+            rows = [r for r in rows if r.get('PassingEntity') in ids]
         elif 'ORDER BY ID DESC LIMIT 1' in where:
             rows = sorted(rows, key=lambda r: -r['ID'])[:1]
         return [dict(r) for r in rows]
@@ -264,10 +276,11 @@ class CardCheckViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'is not answering')
 
-    def test_bad_code(self):
+    def test_text_that_is_not_a_code_is_a_name_search(self):
         self.client.force_login(self.cashier)
-        response = self.client.get(self.url, {'code': 'hello world'}, HTTP_ACCEPT_LANGUAGE='en')
-        self.assertContains(response, 'is not a card code')
+        with patch('STORA.access.services.MistClient', return_value=FakeMist(coached_card_tables())):
+            response = self.client.get(self.url, {'code': 'hello world'}, HTTP_ACCEPT_LANGUAGE='en')
+        self.assertContains(response, 'No card with the name')
 
 
 def locked_card_tables():
@@ -865,3 +878,82 @@ class ImportPackagesTests(TestCase):
         self.assertEqual(Product.objects.count(), 2)
         from STORA.sales.models import PosPin
         self.assertEqual(PosPin.objects.filter(category__name='Посещения').count(), 1)
+
+
+def named_cards_tables():
+    """Two cards of "Иван" (one active, one old) and one of "Мария"."""
+    tables = coached_card_tables()
+    old = TL(datetime(2026, 10, 1))
+    tables['PassingEntities'] = [
+        {'ID': 100, 'EntType': 'card', 'EntDate': TL(datetime(2026, 12, 3, 11, 14)), 'EntInvalid': 0,
+         'EntName': 'Иван Петров', 'EntSurname': '', 'More': ''},
+        {'ID': 110, 'EntType': 'card', 'EntDate': old, 'EntInvalid': 0,
+         'EntName': 'Иван Петров', 'EntSurname': '', 'More': ''},
+        {'ID': 120, 'EntType': 'card', 'EntDate': old, 'EntInvalid': 0,
+         'EntName': 'Мария Иванова', 'EntSurname': '', 'More': ''},
+        {'ID': 130, 'EntType': 'visit', 'EntDate': old, 'EntInvalid': 0, 'EntName': 'Иван', 'EntSurname': '', 'More': ''},
+    ]
+    tables['AccessTags'] += [
+        {'ID': 411, 'TagType': 'rfid', 'TagCode': 'DEF456', 'PassingEntity': 110, 'PriceListID': 201,
+         'StartCount': 7, 'VisitCount': 0, 'ValidFrom': old, 'ValidTo': TL(datetime(2026, 11, 4, 23, 59, 59)),
+         'CirCnt': 0, 'CirRem': 0, 'CirMark': TIMELOG_EMPTY},
+        {'ID': 421, 'TagType': 'rfid', 'TagCode': 'BEEF77', 'PassingEntity': 120, 'PriceListID': 201,
+         'StartCount': 7, 'VisitCount': 3, 'ValidFrom': old, 'ValidTo': TL(datetime(2026, 11, 4, 23, 59, 59)),
+         'CirCnt': 0, 'CirRem': 0, 'CirMark': TIMELOG_EMPTY},
+    ]
+    return tables
+
+
+class NameSearchTests(TestCase):
+    def setUp(self):
+        self.enterContext(translation.override('en'))
+        self.now = datetime(2026, 12, 3, 12, 0)
+        self.cashier = User.objects.create_user(username='name-cashier', password='pass12345', role=User.CASHIER)
+        self.url = reverse('card_check')
+
+    def test_words_are_cleaned_for_sql(self):
+        self.assertEqual(name_search_words("ив'ан\" OR 1=1 --  п"), ['ив', 'ан', 'OR', '--'])
+        from .services import _like_any_case
+        self.assertNotIn("'ив'", _like_any_case('EntName', 'ив'))
+        self.assertIn("EntName LIKE '%Ив%'", _like_any_case('EntName', 'ив'))
+
+    def test_finds_by_any_case_and_word_order(self):
+        mist = FakeMist(named_cards_tables())
+        found = find_cards_by_name('петров иван', self.now, client=mist)
+        self.assertEqual([c['code'] for c in found], ['ABC123', 'DEF456'])   # active first
+        self.assertEqual(found[0]['name'], 'Иван Петров')
+        self.assertTrue(found[0]['active'])
+        self.assertFalse(found[1]['active'])
+        self.assertEqual(found[1]['valid_to'], '04.11.2026')
+        self.assertEqual(find_cards_by_name('x', self.now, client=mist), [])
+
+    def test_view_lists_several_matches(self):
+        self.client.force_login(self.cashier)
+        with patch('STORA.access.services.MistClient', return_value=FakeMist(named_cards_tables())), \
+                patch('STORA.access.views.reception_now', return_value=self.now):
+            response = self.client.get(self.url, {'code': 'иван', 'embed': '1'}, HTTP_ACCEPT_LANGUAGE='en')
+        self.assertContains(response, '3 cards for')
+        self.assertContains(response, '?code=ABC123&embed=1')
+        self.assertContains(response, 'BEEF77')
+        self.assertNotContains(response, 'site-navbar')
+
+    def test_one_match_opens_the_card(self):
+        self.client.force_login(self.cashier)
+        with patch('STORA.access.services.MistClient', return_value=FakeMist(named_cards_tables())), \
+                patch('STORA.access.views.reception_now', return_value=self.now):
+            response = self.client.get(self.url, {'code': 'Мария'}, HTTP_ACCEPT_LANGUAGE='en')
+        self.assertContains(response, 'BEEF77')
+        self.assertContains(response, 'No active pass')
+
+    def test_no_match_and_too_short(self):
+        self.client.force_login(self.cashier)
+        with patch('STORA.access.services.MistClient', return_value=FakeMist(named_cards_tables())):
+            self.assertContains(self.client.get(self.url, {'code': 'Гошо'}, HTTP_ACCEPT_LANGUAGE='en'),
+                                'No card with the name')
+            self.assertContains(self.client.get(self.url, {'code': 'я'}, HTTP_ACCEPT_LANGUAGE='en'),
+                                'Write at least 2 letters')
+
+    def test_card_check_can_be_framed_by_the_register(self):
+        self.client.force_login(self.cashier)
+        response = self.client.get(self.url, {'embed': '1'})
+        self.assertEqual(response.headers.get('X-Frame-Options'), 'SAMEORIGIN')

@@ -4703,3 +4703,84 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+/* Card check window in the cash register (sale_add, #cardCheckModal). */
+.button-card-check {
+    background: #ffffff;
+    color: #1f5fa8;
+    border: 1px solid #1f5fa8;
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-weight: 600;
+}
+
+.button-card-check:hover,
+.button-card-check:focus-visible {
+    background: #e8f0fb;
+}
+
+.card-check-dialog {
+    max-width: min(1280px, 96vw);
+}
+
+.card-check-frame {
+    display: block;
+    width: 100%;
+    height: 80vh;
+    border: 0;
+    border-radius: 0 0 var(--bs-modal-border-radius, 0.5rem) var(--bs-modal-border-radius, 0.5rem);
+}
+
+/* Card check: cards found by the holder's name (a forgotten card). */
+.name-results__hint {
+    margin: 0.5rem 0;
+    color: #4a5a6a;
+}
+
+.name-results__list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem;
+    display: grid;
+    gap: 0.5rem;
+    max-width: 760px;
+}
+
+.name-result {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.15rem 1rem;
+    padding: 0.75rem 1.1rem;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid #dfe5ec;
+    border-left: 6px solid #b8c2cc;
+    color: #1c2b2d;
+    text-decoration: none;
+}
+
+.name-result:hover,
+.name-result:focus-visible {
+    background: #f2f7fd;
+    color: #1c2b2d;
+}
+
+.name-result--active {
+    border-left-color: #2f8f5b;
+}
+
+.name-result__name {
+    font-weight: 600;
+}
+
+.name-result__code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #1f5fa8;
+    text-align: right;
+}
+
+.name-result__state {
+    grid-column: 1 / -1;
+    font-size: 0.875rem;
+    color: #5b6773;
+}

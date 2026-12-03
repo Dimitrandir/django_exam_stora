@@ -13,15 +13,16 @@
 {% block content %}
 <div class="card-check">
     <div class="d-flex justify-content-between align-items-center">
-        <h1>{% translate "Card check" %}</h1>
-        {% if perms.sales.add_saleattributes %}
+        {% if not embedded %}<h1>{% translate "Card check" %}</h1>{% endif %}
+        {% if perms.sales.add_saleattributes and not embedded %}
             <a href="{% url 'sale_add' %}" class="pill-btn pill-btn--outline">{% translate "Back to Sales" %}</a>
         {% endif %}
     </div>
 
     <form method="get" id="card-check-form" class="card-check-form">
+        {% if embedded %}<input type="hidden" name="embed" value="1">{% endif %}
         <input type="search" name="code" value="{{ code }}" class="pill-input" id="card-check-code"
-               placeholder="{% translate "Scan the card or type its code" %}" autocomplete="off" autofocus>
+               placeholder="{% translate "Scan the card, type its code or the name" %}" autocomplete="off" autofocus>
         <button type="submit" class="icon-btn icon-btn--outline icon-btn--sm">
             <span class="icon-btn__icon"><span class="icon-btn__glyph icon-btn__glyph--search"></span></span>
             <span class="icon-btn__label">{% translate "Check" %}</span>
@@ -36,6 +37,28 @@
 
     {% if error %}
         <p class="card-check-error" role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if name_searched %}
+        <section class="name-results" aria-label="{% translate "Cards found by name" %}">
+            {% if name_results %}
+                <p class="name-results__hint">{% blocktranslate count n=name_results|length with q=name_search %}{{ n }} card for “{{ q }}”. Tap the right one:{% plural %}{{ n }} cards for “{{ q }}”. Tap the right one:{% endblocktranslate %}</p>
+                <ul class="name-results__list">
+                    {% for c in name_results %}
+                        <li>
+                            <a class="name-result{% if c.active %} name-result--active{% endif %}"
+                               href="?code={{ c.code|urlencode }}{% if embedded %}&embed=1{% endif %}">
+                                <span class="name-result__name">{{ c.name|default:_("No name") }}</span>
+                                <span class="name-result__code">{{ c.codes|join:", " }}</span>
+                                <span class="name-result__state">{% if c.active %}{% translate "Active" context "card" %}{% else %}{% translate "Not active" context "card" %}{% endif %}{% if c.valid_to %} · {% blocktranslate with date=c.valid_to %}until {{ date }}{% endblocktranslate %}{% endif %}</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="card-check-error" role="status">{% blocktranslate with q=name_search %}No card with the name “{{ q }}”.{% endblocktranslate %}</p>
+            {% endif %}
+        </section>
     {% endif %}
 
     {% if overview %}
@@ -74,6 +97,7 @@
                                     <input type="hidden" name="code" value="{{ overview.code }}">
                                     <input type="hidden" name="svc_tag_id" value="{{ item.svc_tag_id }}">
                                     <input type="hidden" name="trainer" value="{{ t.id }}">
+                                    {% if embedded %}<input type="hidden" name="embed" value="1">{% endif %}
                                     <button type="submit" class="coach-btn">{{ t.name }}</button>
                                 </form>
                             {% endfor %}
@@ -150,7 +174,7 @@ document.querySelectorAll('.coach-panel__form').forEach(function (form) {
             lastId = Math.max(lastId, res.last_id);
             if (res.code) {
                 leaving = true;
-                window.location = '?code=' + encodeURIComponent(res.code);
+                window.location = '?code=' + encodeURIComponent(res.code){% if embedded %} + '&embed=1'{% endif %};
             }
         }).catch(function () { busy = false; });
     }
@@ -182,7 +206,7 @@ document.querySelectorAll('.coach-panel__form').forEach(function (form) {
                     if (res.error) { stop(res.error); return; }
                     if (res.code) {
                         stop();
-                        window.location = '?code=' + encodeURIComponent(res.code);
+                        window.location = '?code=' + encodeURIComponent(res.code){% if embedded %} + '&embed=1'{% endif %};
                     }
                 });
             }, 1000);

@@ -50,6 +50,7 @@
 </head>
 <body class="bg-light d-flex flex-column min-vh-100 {% block body_class %}{% endblock %}">
 
+{% if not embedded %}
 <nav class="navbar navbar-expand-xl navbar-dark bg-dark site-navbar">
     {% comment %}
     Full width (container-fluid), not the centered `.container` -- per the
@@ -209,10 +210,11 @@
         </div>
     </div>
 </nav>
+{% endif %}
 
 <main class="flex-grow-1 py-4 {% block main_class %}{% endblock %}">
     <div class="{% block container_class %}container{% endblock %}">
-        {% if cashier_operation %}
+        {% if cashier_operation and not embedded %}
             <div class="alert alert-info shadow-sm d-flex justify-content-between align-items-center rounded-4 mb-4">
                 <div>
                     <strong>{% translate "Open operation:" %}</strong>
