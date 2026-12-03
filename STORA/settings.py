@@ -282,6 +282,8 @@ MIST_API_URL = os.environ.get('MIST_API_URL', 'http://127.0.0.1:8989/client')
 MIST_API_TIMEOUT = float(os.environ.get('MIST_API_TIMEOUT', '5'))
 # The site number MISTd ends every row ID with (…6726 at the pilot pool).
 MIST_SITE_ID = int(os.environ.get('MIST_SITE_ID', '6726'))
+# MISTd user the card sales are written under (Users.ID; 26726 = admin).
+MIST_USER_ID = int(os.environ.get('MIST_USER_ID', '26726'))
 # The card reader on the reception desk, read by `manage.py desk_reader`
 # (runs as its own service, see DEPLOYMENT.md). Empty port = no desk reader.
 DESK_READER_PORT = os.environ.get('DESK_READER_PORT', '')

@@ -54,6 +54,9 @@ def extract_formset_state(post_data, prefix: str) -> dict:
             'price_at_delivery': post_data.get(f'{prefix}-{index}-price_at_delivery', ''),
             'price_at_sale': post_data.get(f'{prefix}-{index}-price_at_sale', ''),
             'total_price_row': post_data.get(f'{prefix}-{index}-total_price_row', ''),
+            # A card package line in the POS cart: the card it goes onto
+            # (JSON, see STORA.access.cards).
+            'card': post_data.get(f'{prefix}-{index}-card', ''),
         })
 
     return {

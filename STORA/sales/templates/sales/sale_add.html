@@ -421,6 +421,60 @@
         </div>
     </div>
 
+    {% comment %}
+    Card window: a card package (pass or instructor service) is sold ONTO a
+    card, so adding one to the cart first asks for the card (touched to the
+    desk reader, scanned or typed), the holder's name and the period. The
+    data rides along on the cart line and is written into MISTd when the
+    sale is completed (STORA.access.cards).
+    {% endcomment %}
+    <div class="modal fade" id="cardLineModal" tabindex="-1" aria-hidden="true" aria-labelledby="card-line-title">
+        <div class="modal-dialog card-line-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="card-line-title"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate "Close" %}"></button>
+                </div>
+                <div class="modal-body card-line-body">
+                    <label class="card-line-label" for="card-line-code">{% translate "Card" %}</label>
+                    <div class="card-line-code-row">
+                        <input type="text" id="card-line-code" class="card-line-input card-line-input--code" autocomplete="off"
+                               placeholder="{% translate "Touch the card to the reader" %}">
+                        <span class="desk-reader-chip desk-reader-chip--off" id="card-line-reader" role="status">
+                            <span class="desk-reader-chip__dot" aria-hidden="true"></span>
+                            <span class="desk-reader-chip__text" id="card-line-reader-text"></span>
+                        </span>
+                    </div>
+                    <p class="card-line-info" id="card-line-info" role="status" hidden></p>
+
+                    <label class="card-line-label" for="card-line-name" id="card-line-name-label">{% translate "Name" %}</label>
+                    <input type="text" id="card-line-name" class="card-line-input" autocomplete="off" maxlength="100">
+
+                    <div class="card-line-period" id="card-line-period">
+                        <div>
+                            <label class="card-line-label" for="card-line-from">{% translate "From" %}</label>
+                            <input type="date" id="card-line-from" class="card-line-input">
+                        </div>
+                        <div>
+                            <label class="card-line-label" for="card-line-to">{% translate "To" %}</label>
+                            <input type="date" id="card-line-to" class="card-line-input">
+                        </div>
+                    </div>
+                    <div class="card-line-quick" id="card-line-quick">
+                        <button type="button" class="card-line-chip" data-period="package">{% translate "Package period" %}</button>
+                        <button type="button" class="card-line-chip" data-period="plus7">{% translate "+7 days" %}</button>
+                        <button type="button" class="card-line-chip" data-period="month">{% translate "To the end of the month" %}</button>
+                    </div>
+                    <p class="card-line-error" id="card-line-error" role="alert" hidden></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% translate "Cancel" %}</button>
+                    <button type="button" class="btn btn-success" id="card-line-ok">{% translate "Add to cart" %}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{ products_data|json_script:"products-data" }}
     {{ barcodes_data|json_script:"barcodes-data" }}
     {{ categories_data|json_script:"categories-data" }}
@@ -704,6 +758,140 @@
             }
         }
 
+        // ---- Card window (card packages, see #cardLineModal) ----
+        function cardOf(rowData) {
+            if (!rowData || !rowData.card) return null;
+            try { return JSON.parse(rowData.card); } catch (e) { return null; }
+        }
+        function fmtDay(iso) {
+            const p = String(iso || '').split('-');
+            return p.length === 3 ? p[2] + '.' + p[1] + '.' : '';
+        }
+        const receptionToday = '{{ reception_today }}';
+        function addDays(iso, n) {
+            const d = new Date(iso + 'T12:00:00');
+            d.setDate(d.getDate() + n);
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+        function monthEnd(iso) {
+            const d = new Date(iso + 'T12:00:00');
+            const last = new Date(d.getFullYear(), d.getMonth() + 1, 0, 12);
+            return last.getFullYear() + '-' + String(last.getMonth() + 1).padStart(2, '0') + '-' + String(last.getDate()).padStart(2, '0');
+        }
+
+        const openCardWindow = (function () {
+            const modalEl = document.getElementById('cardLineModal');
+            const title = document.getElementById('card-line-title');
+            const codeInput = document.getElementById('card-line-code');
+            const nameInput = document.getElementById('card-line-name');
+            const nameLabel = document.getElementById('card-line-name-label');
+            const fromInput = document.getElementById('card-line-from');
+            const toInput = document.getElementById('card-line-to');
+            const info = document.getElementById('card-line-info');
+            const errorBox = document.getElementById('card-line-error');
+            const reader = document.getElementById('card-line-reader');
+            const readerText = document.getElementById('card-line-reader-text');
+            const readerUrl = '{% url "desk_reader_card" %}';
+            const briefUrl = '{% url "card_brief" %}';
+            const codeRe = /^[0-9A-Fa-f]{4,24}$/;
+            let current = null, onDone = null, pollTimer = null, lastTapId = null, briefFor = '';
+
+            function showError(text) { errorBox.textContent = text || ''; errorBox.hidden = !text; }
+            function setPeriod(kind) {
+                const pkg = current.card;
+                const from = fromInput.value || receptionToday;
+                if (kind === 'package') {
+                    fromInput.value = receptionToday;
+                    toInput.value = addDays(receptionToday, Math.max(pkg.days, 1) - 1);
+                } else if (kind === 'plus7') {
+                    toInput.value = addDays(toInput.value || from, 7);
+                } else if (kind === 'month') {
+                    toInput.value = monthEnd(from);
+                }
+            }
+            function setReader(res) {
+                reader.hidden = res.reader === 'off';
+                reader.className = 'desk-reader-chip desk-reader-chip--' + res.reader;
+                readerText.textContent = res.reader === 'ok' ? '{% translate "Reader ready" %}' : (res.message || '');
+            }
+            function useCode(code) {
+                codeInput.value = String(code || '').toUpperCase();
+                showError('');
+                lookUp();
+            }
+            // Who the card belongs to and what still runs on it -- a second
+            // pass on the same card is allowed, but the cashier sees it.
+            function lookUp() {
+                const code = codeInput.value.trim().toUpperCase();
+                if (!codeRe.test(code) || code === briefFor) return;
+                briefFor = code;
+                info.hidden = false;
+                info.className = 'card-line-info';
+                info.textContent = '{% translate "Checking the card..." %}';
+                fetch(briefUrl + '?code=' + encodeURIComponent(code), {cache: 'no-store'})
+                    .then((r) => r.json()).then((res) => {
+                        if (briefFor !== code) return;
+                        if (res.error) { info.textContent = res.error; info.className = 'card-line-info card-line-info--warn'; return; }
+                        if (res.name && !nameInput.value) nameInput.value = res.name;
+                        if (!res.active.length) {
+                            info.textContent = res.name ? res.name + ' · ' + '{% translate "no running pass" %}' : '{% translate "New card, nothing on it yet." %}';
+                            return;
+                        }
+                        info.className = 'card-line-info card-line-info--warn';
+                        info.textContent = '{% translate "Already on the card:" %} ' + res.active.map((a) =>
+                            (a.service || a.kind) + ' (' + a.left + ', {% translate "to" %} ' + a.valid_to + ')').join('; ');
+                    }).catch(() => { info.textContent = '{% translate "The turnstile program is not answering." %}'; });
+            }
+            function poll() {
+                fetch(readerUrl + (lastTapId === null ? '' : '?after=' + lastTapId), {cache: 'no-store'})
+                    .then((r) => r.json()).then((res) => {
+                        if (res.error || !current) return;
+                        setReader(res);
+                        lastTapId = Math.max(lastTapId || 0, res.last_id);
+                        if (res.code) useCode(res.code);
+                    }).catch(() => {});
+            }
+            codeInput.addEventListener('change', lookUp);
+            // Any change in the window means the person is fixing it: drop the old error.
+            modalEl.addEventListener('input', () => showError(''));
+            codeInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); lookUp(); (current.card.needs_name ? nameInput : fromInput).focus(); }
+            });
+            document.getElementById('card-line-quick').addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-period]');
+                if (btn) setPeriod(btn.dataset.period);
+            });
+            modalEl.addEventListener('shown.bs.modal', () => codeInput.focus());
+            modalEl.addEventListener('hidden.bs.modal', () => {
+                clearInterval(pollTimer); pollTimer = null; current = null; onDone = null;
+                searchInput.focus();
+            });
+            document.getElementById('card-line-ok').addEventListener('click', () => {
+                const code = codeInput.value.trim().toUpperCase();
+                const name = nameInput.value.trim().replace(/\s+/g, ' ');
+                if (!codeRe.test(code)) { showError('{% translate "Touch the card to the reader or type its code." %}'); codeInput.focus(); return; }
+                if (current.card.needs_name && !name) { showError('{% translate "This package needs the name of the card holder." %}'); nameInput.focus(); return; }
+                if (!fromInput.value || !toInput.value || toInput.value < fromInput.value) { showError('{% translate "Check the period." %}'); return; }
+                if (toInput.value < receptionToday) { showError('{% translate "The period is already over." %}'); return; }
+                const done = onDone;
+                bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+                done({code: code, name: name, from: fromInput.value, to: toInput.value});
+            });
+
+            return function (product, callback) {
+                current = product; onDone = callback; briefFor = ''; lastTapId = null;
+                title.textContent = product.name;
+                codeInput.value = ''; nameInput.value = '';
+                nameLabel.textContent = product.card.needs_name ? '{% translate "Name" %} *' : '{% translate "Name (optional)" %}';
+                info.hidden = true; showError('');
+                setPeriod('package');
+                reader.hidden = true;
+                poll();
+                pollTimer = setInterval(poll, 500);
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            };
+        })();
+
         function round2(n) {
             return Math.round((n + Number.EPSILON) * 100) / 100;
         }
@@ -762,6 +950,7 @@
                 sale_quantity: quantity,
                 price_at_sale: price,
                 total_price_row: round2(quantity * price),
+                card: '',
             }, overrides);
         }
 
@@ -776,6 +965,7 @@
                         product_name: row.product_name || '',
                         price_at_sale: row.price_at_sale,
                         total_price_row: row.total_price_row,
+                        card: row.card || '',
                         DELETE: '',
                     })),
                 },
@@ -902,6 +1092,15 @@
                     // resize, column changes, ...), which would otherwise
                     // detach a directly-attached listener.
                     title: '{% translate "Name" %}', field: 'product_name', widthGrow: 2.2, minWidth: 70,
+                    // A card line shows which card (and whose) under the name.
+                    formatter: (cell) => {
+                        const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+                        const card = cardOf(cell.getRow().getData());
+                        if (!card) return esc(cell.getValue() || '');
+                        const bits = [card.code, card.name, card.from === card.to ? fmtDay(card.to) : fmtDay(card.from) + ' – ' + fmtDay(card.to)].filter(Boolean);
+                        return '<span class="cart-card-line">' + esc(cell.getValue() || '') +
+                               '<span class="cart-card-line__card">' + esc(bits.join(' · ')) + '</span></span>';
+                    },
                     bottomCalc: () => '',
                     bottomCalcFormatter: () =>
                         '<span class="sale-table-font-controls">' +
@@ -1291,6 +1490,10 @@
                 alert('{% translate "Enter a quantity greater than 0." %}');
                 return;
             }
+            if (editLineRow.getData().card && newQty !== 1) {
+                alert('{% translate "A card line is always 1. Add the package again for another card." %}');
+                return;
+            }
             const updates = {sale_quantity: newQty};
             if (canEditPrice) {
                 const newPrice = parseFloat(editLinePriceDisplay.textContent);
@@ -1335,6 +1538,18 @@
 
         function addProductToCart(product) {
             clearHeaderChangeDisplay();
+            // A card package is never "+1" on an existing line: each one
+            // goes onto its own card, asked for in the card window first.
+            if (product.card) {
+                openCardWindow(product, (card) => {
+                    saleItemsTable.addRow(buildRow(product, {card: JSON.stringify(card)})).then((row) => {
+                        updateTransactionTotal();
+                        scrollToRowSafely(row);
+                        saveDraft();
+                    });
+                });
+                return;
+            }
             const existing = saleItemsTable.getRows()
                 .find(r => String(r.getData().sale_item) === String(product.id));
             if (existing) {
@@ -1762,6 +1977,7 @@
                     price_at_sale: data.price_at_sale,
                     total_price_row: data.total_price_row,
                 };
+                if (data.card) fields.card = data.card;
                 Object.keys(fields).forEach(name => {
                     const input = document.createElement('input');
                     input.type = 'hidden';

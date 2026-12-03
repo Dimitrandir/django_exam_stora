@@ -4581,3 +4581,125 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
 .card-history {
     margin-top: 0.75rem;
 }
+
+/* ---- Card window on the cash register (#cardLineModal) ----
+   Touch first: big inputs, period shortcuts as pills. */
+.card-line-dialog {
+    max-width: 520px;
+}
+
+.card-line-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.card-line-label {
+    margin-top: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #5b6670;
+}
+
+.card-line-input {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid #cfd6db;
+    border-radius: 14px;
+    font-size: 1.1rem;
+    color: #1f2a30;
+    background: #fff;
+}
+
+.card-line-input:focus {
+    outline: none;
+    border-color: var(--brand-green-deep);
+    box-shadow: 0 0 0 3px rgba(30, 122, 76, 0.18);
+}
+
+.card-line-input--code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.card-line-code-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+/* Room for a whole 10-digit code; the reader chip wraps below if it must. */
+.card-line-code-row .card-line-input {
+    flex: 1 1 13rem;
+    min-width: 13rem;
+}
+
+.card-line-code-row .desk-reader-chip {
+    flex: none;
+}
+
+.card-line-info {
+    margin: 0.2rem 0 0;
+    padding: 0.45rem 0.8rem;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    color: #1f2a30;
+    background: #eef2f4;
+}
+
+.card-line-info--warn {
+    color: #7a4a06;
+    background: #fdf3e1;
+}
+
+.card-line-period {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+}
+
+.card-line-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+}
+
+.card-line-chip {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid #cfd6db;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    color: #1f2a30;
+    background: #fff;
+}
+
+.card-line-chip:hover,
+.card-line-chip:focus-visible {
+    border-color: var(--brand-green-deep);
+    color: var(--brand-green-deep);
+}
+
+.card-line-error {
+    margin: 0.4rem 0 0;
+    font-weight: 600;
+    color: #b02a37;
+}
+
+/* The card a cart line goes onto, under the package name. */
+.cart-card-line {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+}
+
+.cart-card-line__card {
+    font-size: 0.78em;
+    color: #5b6670;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

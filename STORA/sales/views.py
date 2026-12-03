@@ -12,7 +12,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, ngettext
 from django.views.generic import DetailView, DeleteView, TemplateView
 from django.views.decorators.http import require_POST
 from STORA.sales.tasks import log_sale_completed
@@ -21,6 +21,9 @@ import json
 import logging
 
 from STORA.accounts.models import Employee
+from STORA.access.cards import CardSaleError, card_lines_from_formset, sell_cards
+from STORA.access.models import AccessPackage
+from STORA.access.views import reception_now
 from STORA.core.mixins import StaffPermissionRequiredMixin
 from STORA.core.session_service import extract_formset_state
 from STORA.core.utils import build_restore_formset_data, dispatch_task, multi_token_icontains_q
@@ -48,6 +51,10 @@ logger = logging.getLogger(__name__)
 # products shown first when a category is opened on the POS screen (Фаза 2
 # pinned-shortcuts feature). Arbitrary but reasonable -- easy to tune later.
 POS_RECENT_SALES_DAYS = 7
+
+
+class _CardLinesRefused(Exception):
+    """A card line was refused before anything was saved (message already shown)."""
 
 
 def _can_edit_price(user):
@@ -102,6 +109,11 @@ def sales_add(request):
     # is_archived for why those stay reachable (history, refunds, etc.).
     all_products = list(Product.objects.filter(is_archived=False))
     price_list_matches = resolve_prices(all_products)
+    # Card packages (passes, instructor services) sell onto a card: the cart
+    # asks for the card before adding the line (see STORA.access.cards).
+    card_packages = {p.product_id: {'package': p.pk, 'kind': p.kind, 'needs_name': p.needs_name,
+                                    'days': p.days, 'with_instructor': p.with_instructor}
+                     for p in AccessPackage.objects.filter(is_active=True, product__isnull=False)}
     products_data = []
     for product in all_products:
         match = price_list_matches.get(product.pk)
@@ -115,6 +127,7 @@ def sales_add(request):
             'category_id': product.category_id,
             'show_on_pos': product.show_on_pos,
             'recent_qty': float(recent_qty_by_product.get(product.pk, 0)),
+            'card': card_packages.get(product.pk),
         })
     barcodes_data = list(Barcode.objects.values('code', 'product_id', 'is_scale_code'))
     categories_data = list(Category.objects.values('id', 'name', 'parent_id', 'show_on_pos'))
@@ -149,7 +162,17 @@ def sales_add(request):
                 _enforce_effective_prices(formset)
 
             sale = None
+            card_lines = []
             try:
+                card_lines = card_lines_from_formset(formset, request.POST, formset_prefix, reception_now().date())
+            except CardSaleError as exc:
+                messages.error(request, str(exc))
+                card_error = True
+            else:
+                card_error = False
+            try:
+                if card_error:
+                    raise _CardLinesRefused()
                 # Wrapped in atomic() so a crash partway through formset.save()
                 # (one SaleItems row at a time) can never leave a half-written
                 # sale in the database -- it didn't have this before.
@@ -160,6 +183,15 @@ def sales_add(request):
 
                     formset.instance = sale
                     formset.save()
+                    # Cards are written into MISTd last, still inside the
+                    # transaction: if MISTd refuses, the sale is undone too
+                    # and the cashier keeps the cart (no money taken).
+                    sell_cards(card_lines, request.user, reception_now(), sale=sale)
+            except _CardLinesRefused:
+                sale = None
+            except CardSaleError as exc:
+                messages.error(request, str(exc))
+                sale = None
             except Exception:
                 # Falls through to the exact same "invalid form" redisplay/
                 # draft-save code below (no `return` happened) instead of a
@@ -184,8 +216,14 @@ def sales_add(request):
                 # outcome on the sale (see STORA.sales.fiscal). CARD/MIXED are
                 # skipped entirely for now -- no fiscal Payment type mapped for
                 # them yet (see the memory notes from the hardware session).
-                if settings.FISCAL_ENABLED and sale.payment_method == SaleAttributes.CASH:
+                # A sale of only free packages (MULTISPORT, corrections)
+                # totals 0 -- there is nothing to put on a fiscal receipt.
+                if settings.FISCAL_ENABLED and sale.payment_method == SaleAttributes.CASH and sale.total_amount > 0:
                     fiscal.attempt_print(sale)
+                if card_lines:
+                    messages.success(request, ngettext('Card written: %(codes)s.', 'Cards written: %(codes)s.',
+                                                       len(card_lines)) % {
+                        'codes': ', '.join(line.code for line in card_lines)})
 
                 if sale.change_due is not None:
                     set_last_change(request, active_tab, sale.change_due)
@@ -259,6 +297,7 @@ def sales_add(request):
                 'sale_quantity': quantity,
                 'price_at_sale': price,
                 'total_price_row': float(row.get('total_price_row') or quantity * price),
+                'card': row.get('card') or '',
             })
 
     context = {
@@ -282,6 +321,8 @@ def sales_add(request):
         # but only a Manager (or superuser/admin) can actually change it --
         # a Cashier sees it read-only, Qty stays editable for everyone.
         'can_edit_price': _can_edit_price(request.user),
+        # "Today" at the shop, for the card window's period (TIME_ZONE is UTC).
+        'reception_today': reception_now().date().isoformat(),
     }
     return render(request, 'sales/sale_add.html', context)
 

@@ -619,3 +619,249 @@ class DeskReaderViewTests(TestCase):
         response = self.client.get(reverse('card_check'), HTTP_ACCEPT_LANGUAGE='en')
         self.assertNotContains(response, 'id="card-tap-btn" hidden')
         self.assertContains(response, 'desk-reader-chip--off')
+
+
+# ---- selling a package onto a card ----
+
+from datetime import date  # noqa: E402
+from decimal import Decimal  # noqa: E402
+
+from STORA.products.models import Product  # noqa: E402
+from STORA.sales.models import SaleAttributes  # noqa: E402
+
+from .cards import CardLine, CardSaleError, parse_card_line, sell_cards  # noqa: E402
+from .models import AccessPackage, CardSale  # noqa: E402
+
+
+class WritableMist(FakeMist):
+    def __init__(self, tables=None, running=True):
+        super().__init__(tables or {})
+        self.running = running
+
+    def is_running(self):
+        return self.running
+
+    def written(self, table):
+        return [w[2] for w in self.writes if w[0] == 'POST' and w[1] == table]
+
+
+def make_packages():
+    coach = InstructorService.objects.create(mist_price_list_id=59036726, name='Инструктор 07')
+    group = AccessPackage.objects.create(
+        name='07 групови занимания', mist_price_list_id=66336726, visits=7, per_day=2, window_minutes=120, days=35,
+        needs_name=True, instructor_service=coach, instructor_visits=7, instructor_per_day=0,
+        product=Product.objects.create(internal_code='K6633', name='07 групови занимания', sell_price=Decimal('90.00')))
+    single = AccessPackage.objects.create(
+        name='MULTISPORT', mist_price_list_id=99236726, visits=1, per_day=1, window_minutes=120, days=1,
+        product=Product.objects.create(internal_code='K9923', name='MULTISPORT', sell_price=Decimal('0')))
+    service_coach = InstructorService.objects.create(mist_price_list_id=28116726, name='Инструктор')
+    service = AccessPackage.objects.create(
+        name='Инструктор', kind=AccessPackage.SERVICE, mist_price_list_id=28116726, visits=1, per_day=2,
+        window_minutes=120, instructor_service=service_coach,
+        product=Product.objects.create(internal_code='K2811', name='Инструктор', sell_price=Decimal('12.00')))
+    return group, single, service
+
+
+class ParseCardLineTests(TestCase):
+    def setUp(self):
+        self.enterContext(translation.override('en'))
+        self.group, self.single, _service = make_packages()
+        self.today = date(2026, 12, 3)
+
+    def test_default_and_custom_period(self):
+        line = parse_card_line('{"code": "32005b52fd", "name": "  Ива   Петрова "}', self.group, Decimal('90'), self.today)
+        self.assertEqual((line.code, line.name), ('32005B52FD', 'Ива Петрова'))
+        self.assertEqual((line.valid_from, line.valid_to), (date(2026, 12, 3), date(2027, 1, 6)))   # 35 days
+        line = parse_card_line({'code': '32005B52FD', 'name': 'Ива', 'from': '2026-12-05', 'to': '2026-12-31'},
+                               self.group, Decimal('90'), self.today)
+        self.assertEqual((line.valid_from, line.valid_to), (date(2026, 12, 5), date(2026, 12, 31)))
+
+    def test_refusals(self):
+        for raw, text in [('{}', 'scan the card'), ('{"code": "32005B52FD"}', 'name'),
+                          ('{"code": "32005B52FD", "name": "A", "from": "2026-12-10", "to": "2026-12-05"}', 'ends before'),
+                          ('{"code": "32005B52FD", "name": "A", "from": "2026-11-01", "to": "2026-11-30"}', 'already over')]:
+            with self.assertRaisesMessage(CardSaleError, text):
+                parse_card_line(raw, self.group, Decimal('90'), self.today)
+        # A one-day visit needs no name.
+        self.assertEqual(parse_card_line('{"code": "3300700279"}', self.single, 0, self.today).name, '')
+
+
+class SellCardsTests(TestCase):
+    def setUp(self):
+        self.enterContext(translation.override('en'))
+        self.group, self.single, self.service = make_packages()
+        self.user = User.objects.create_user(username='seller', password='pass12345', role=User.CASHIER)
+        self.now = datetime(2026, 12, 3, 15, 0)
+
+    def line(self, package, code='32005B52FD', name='Ива', price=None, days=None):
+        to = date(2026, 12, 3) + timedelta(days=(days or package.days) - 1)
+        return CardLine(package, code, name, date(2026, 12, 3), to, package.price if price is None else price)
+
+    def test_coached_pass_is_written_locked_with_the_instructor_in_zone_svc(self):
+        mist = WritableMist()
+        sold = sell_cards([self.line(self.group)], self.user, self.now, client=mist)
+        entity, = mist.written('PassingEntities')
+        self.assertEqual((entity['EntType'], entity['EntName'], entity['EntCode']), ('card', 'Ива', f"C{entity['ID']}"))
+        more = json.loads(entity['More'])
+        self.assertEqual((more['params']['count'], more['params']['price'], more['params']['to']), (7, 9000, 20270106235959))
+        doc, = mist.written('SaleDocuments')
+        self.assertEqual(doc['TotalPrice'], 9000)
+        rows = mist.written('SaleDocumentRows')
+        self.assertEqual([r['PriceListID'] for r in rows], [66336726, 59036726])
+        rfid, svc = mist.written('AccessTags')
+        self.assertEqual((rfid['TagType'], rfid['TagZone'], rfid['VisitCount'], rfid['CirCnt']), ('rfid', 'IN,OUT', 7, 2))
+        self.assertEqual(timelog_to_datetime(rfid['ValidTo']), datetime(2026, 12, 2, 23, 59, 59))   # locked
+        self.assertEqual((svc['TagType'], svc['TagZone'], svc['VisitCount']), ('svc', 'SVC', 7))
+        self.assertEqual(timelog_to_datetime(svc['ValidTo']), datetime(2027, 1, 6, 23, 59, 59))
+        self.assertEqual((rfid['PriceListID'], svc['PriceListID']), (rows[0]['ID'], rows[1]['ID']))
+        # The tags are the last thing written: a half-written card never opens the turnstile.
+        self.assertEqual([w[1] for w in mist.writes][-2:], ['AccessTags', 'AccessTags'])
+        card, = sold
+        self.assertTrue(card.locked)
+        self.assertEqual((card.mist_rfid_tag_id, card.mist_svc_tag_id), (rfid['ID'], svc['ID']))
+
+    def test_written_card_is_unlocked_by_an_instructor_check(self):
+        mist = WritableMist()
+        sell_cards([self.line(self.group)], self.user, self.now, client=mist)
+        trainer = Trainer.objects.create(code='0005', name='Симо Иванов')
+        self.group.instructor_service.trainers.add(trainer)
+        overview = card_overview('32005B52FD', self.now, client=mist)
+        self.assertEqual(overview['verdict'], 'waiting')
+        check = check_instructor('32005B52FD', overview['coached'][0]['svc_tag_id'], trainer, self.user, self.now,
+                                 client=mist)
+        self.assertTrue(check.unlocked)
+        self.assertEqual(card_overview('32005B52FD', self.now, client=mist)['verdict'], 'ok')
+
+    def test_one_day_visit_without_name(self):
+        mist = WritableMist()
+        sell_cards([self.line(self.single, code='3300700279', name='')], self.user, self.now, client=mist)
+        entity, = mist.written('PassingEntities')
+        self.assertEqual((entity['EntType'], json.loads(entity['More'])['id']), ('visit', {}))
+        rfid, = mist.written('AccessTags')
+        self.assertEqual(timelog_to_datetime(rfid['ValidFrom']), datetime(2026, 12, 3))
+        self.assertEqual(timelog_to_datetime(rfid['ValidTo']), datetime(2026, 12, 3, 23, 59, 59))
+
+    def test_service_goes_onto_the_card_sold_in_the_same_sale(self):
+        mist = WritableMist()
+        sold = sell_cards([self.line(self.service, code='3300700279'), self.line(self.single, code='3300700279')],
+                          self.user, self.now, client=mist)
+        entity, = mist.written('PassingEntities')
+        svc = [t for t in mist.written('AccessTags') if t['TagType'] == 'svc'][0]
+        self.assertEqual((svc['PassingEntity'], svc['TagZone']), (entity['ID'], 'SVC'))
+        self.assertEqual([c.package_name for c in sold], ['MULTISPORT', 'Инструктор'])
+
+    def test_service_onto_an_existing_card_and_onto_nothing(self):
+        mist = WritableMist(coached_card_tables())
+        sell_cards([self.line(self.service, code='ABC123')], self.user, self.now, client=mist)
+        svc = mist.written('AccessTags')[0]
+        self.assertEqual(svc['PassingEntity'], coached_card_tables()['AccessTags'][0]['PassingEntity'])
+        with self.assertRaisesMessage(CardSaleError, 'no valid pass'):
+            sell_cards([self.line(self.service, code='FFEE11')], self.user, self.now, client=WritableMist())
+
+    def test_mist_down_writes_nothing(self):
+        mist = WritableMist(running=False)
+        with self.assertRaisesMessage(CardSaleError, 'not answering'):
+            sell_cards([self.line(self.group)], self.user, self.now, client=mist)
+        self.assertEqual(mist.writes, [])
+        self.assertFalse(CardSale.objects.exists())
+
+
+class PosCardSaleTests(TestCase):
+    """The cash register: a package line carries its card, the sale writes it."""
+
+    def setUp(self):
+        self.group, self.single, self.service = make_packages()
+        self.cashier = User.objects.create_user(username='pos-card', password='pass12345', role=User.CASHIER)
+        self.client.force_login(self.cashier)
+        self.water = Product.objects.create(internal_code='P0000099', name='Вода', sell_price=Decimal('0.75'))
+
+    def post(self, lines):
+        data = {'cashier': self.cashier.pk, 'items-TOTAL_FORMS': str(len(lines)), 'items-INITIAL_FORMS': '0',
+                'items-MIN_NUM_FORMS': '0', 'items-MAX_NUM_FORMS': '1000',
+                'payment_method': 'CASH', 'amount_paid': '100.00', 'change_due': '9.25'}
+        for i, (product, qty, card) in enumerate(lines):
+            data.update({f'items-{i}-sale_item': product.pk, f'items-{i}-sale_quantity': str(qty),
+                         f'items-{i}-price_at_sale': str(product.sell_price),
+                         f'items-{i}-total_price_row': str(product.sell_price * qty), f'items-{i}-DELETE': ''})
+            if card is not None:
+                data[f'items-{i}-card'] = json.dumps(card)
+        return self.client.post(reverse('sale_add'), data, HTTP_ACCEPT_LANGUAGE='en')
+
+    def test_card_and_water_in_one_sale(self):
+        mist = WritableMist()
+        with patch('STORA.access.cards.MistClient', return_value=mist):
+            response = self.post([(self.group.product, 1, {'code': '32005B52FD', 'name': 'Ива'}),
+                                  (self.water, 1, None)])
+        self.assertRedirects(response, reverse('sale_add'))
+        sale = SaleAttributes.objects.get()
+        self.assertEqual(sale.total_amount, Decimal('90.75'))
+        card = CardSale.objects.get()
+        self.assertEqual((card.sale, card.card_code, card.holder_name, card.price), (sale, '32005B52FD', 'Ива', Decimal('90.00')))
+        self.assertEqual(len(mist.written('AccessTags')), 2)
+
+    def test_missing_card_keeps_the_cart_and_sells_nothing(self):
+        with patch('STORA.access.cards.MistClient', return_value=WritableMist()):
+            response = self.post([(self.group.product, 1, None), (self.water, 1, None)])
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'scan the card first')
+        self.assertFalse(SaleAttributes.objects.exists())
+
+    def test_mist_down_undoes_the_sale(self):
+        with patch('STORA.access.cards.MistClient', return_value=WritableMist(running=False)):
+            response = self.post([(self.group.product, 1, {'code': '32005B52FD', 'name': 'Ива'})])
+        self.assertContains(response, 'Nothing was sold')
+        self.assertFalse(SaleAttributes.objects.exists())
+        self.assertFalse(CardSale.objects.exists())
+        self.water.refresh_from_db()
+
+    def test_two_cards_on_one_line_is_refused(self):
+        with patch('STORA.access.cards.MistClient', return_value=WritableMist()):
+            response = self.post([(self.single.product, 2, {'code': '3300700279'})])
+        self.assertContains(response, 'one card per line')
+        self.assertFalse(SaleAttributes.objects.exists())
+
+    def test_products_data_marks_packages(self):
+        response = self.client.get(reverse('sale_add'))
+        data = {p['name']: p['card'] for p in response.context['products_data']}
+        self.assertEqual(data['07 групови занимания']['needs_name'], True)
+        self.assertEqual(data['07 групови занимания']['days'], 35)
+        self.assertIsNone(data['Вода'])
+
+
+class CardBriefTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user(username='brief', password='pass12345', role=User.CASHIER))
+
+    def test_brief(self):
+        with patch('STORA.access.services.MistClient', return_value=FakeMist(coached_card_tables())), \
+                patch('STORA.access.views.reception_now', return_value=NOW):
+            data = self.client.get(reverse('card_brief'), {'code': 'ABC123'}).json()
+        self.assertEqual(data['name'], 'ТЕСТ ТРЕНЬОР')
+        self.assertEqual(len(data['active']), 2)
+        self.assertEqual(self.client.get(reverse('card_brief'), {'code': 'xx'}).status_code, 400)
+
+
+class ImportPackagesTests(TestCase):
+    def test_import(self):
+        InstructorService.objects.create(mist_price_list_id=59036726, name='Инструктор 07')
+        InstructorService.objects.create(mist_price_list_id=28116726, name='Инструктор')
+        data = {'packages': [
+            {'name': '07 групови занимания', 'mist_price_list_id': 66336726, 'price': '90.00', 'visits': 7,
+             'per_day': 2, 'window': 120, 'days': 35, 'needs_name': True, 'instructor': 59036726,
+             'instructor_visits': 7},
+            {'name': 'Инструктор', 'mist_price_list_id': 28116726, 'kind': 'service', 'price': '12.00'},
+        ]}
+        with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8') as fh:
+            json.dump(data, fh, ensure_ascii=False)
+        self.addCleanup(os.unlink, fh.name)
+        call_command('import_packages', fh.name, stdout=StringIO())
+        call_command('import_packages', fh.name, stdout=StringIO())   # again: updates, no duplicates
+        group = AccessPackage.objects.get(mist_price_list_id=66336726)
+        self.assertEqual((group.product.sell_price, group.product.category.name, group.instructor_service.name),
+                         (Decimal('90.00'), 'Посещения', 'Инструктор 07'))
+        self.assertTrue(group.product.show_on_pos)
+        service = AccessPackage.objects.get(kind=AccessPackage.SERVICE)
+        self.assertEqual(service.instructor_service.mist_price_list_id, 28116726)
+        self.assertEqual(Product.objects.count(), 2)
+        from STORA.sales.models import PosPin
+        self.assertEqual(PosPin.objects.filter(category__name='Посещения').count(), 1)

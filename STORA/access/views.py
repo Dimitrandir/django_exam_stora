@@ -101,3 +101,25 @@ def desk_reader_card(request):
         return JsonResponse(desk_reader_poll(int(after) if after else None))
     except ValueError:
         return JsonResponse({'error': 'bad after'}, status=400)
+
+
+@login_required
+@permission_required('sales.add_saleattributes', raise_exception=True)
+@require_GET
+def card_brief(request):
+    """JSON for the card window of the cash register: who the card belongs
+    to and which rights are still running on it (a warning before selling a
+    second pass onto the same card)."""
+    code = (request.GET.get('code') or '').strip()
+    try:
+        overview = card_overview(code, reception_now())
+    except ValueError:
+        return JsonResponse({'error': _('"%(code)s" is not a card code. Scan the card again.') % {'code': code}},
+                            status=400)
+    except MistError:
+        return JsonResponse({'error': _(MIST_DOWN)}, status=503)
+    card = overview['card'] or {}
+    active = [{'service': r['service'], 'kind': str(r['kind_label']), 'valid_to': r['valid_to'], 'left': r['left'],
+               'status': r['status']}
+              for r in overview['rights'] if r['status'] in ('active', 'locked', 'not_yet')]
+    return JsonResponse({'code': overview['code'], 'name': card.get('name') or '', 'active': active})

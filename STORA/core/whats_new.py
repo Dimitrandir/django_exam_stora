@@ -20,6 +20,11 @@ WHATS_NEW = [
     {
         'date': date(2026, 12, 3),
         'points': [
+            _('Pool cards are sold at the register: tap the "Посещения" shortcut, pick a package, touch the card to '
+              'the reader and write the name if the package needs one. The card and anything else, like water, go '
+              'on one receipt.'),
+            _('Selling a card: the period starts today and lasts as long as the package, but you can set your own '
+              'dates. Group packages add their instructor trainings by themselves.'),
             _('New "Card check" screen (Sales menu): scan a pool card and see its passes, visits left and its '
               'whole history of entries, exits and instructor checks. It needs the turnstile program to be running.'),
             _('Card check: touch a card to the reader on the desk and the screen opens it by itself, no typing. '

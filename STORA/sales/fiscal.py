@@ -197,7 +197,9 @@ def _tax_letter_for(product):
 def _validate_items(sale):
     """Checked BEFORE the receipt is opened on the device -- a bad tax-group
     mapping should never leave a half-open receipt to clean up."""
-    items = list(sale.items.select_related('sale_item__tax_group'))
+    # Free lines (a MULTISPORT visit sold onto a card for 0) have nothing to
+    # put on the receipt; the device would refuse a 0 price line anyway.
+    items = [i for i in sale.items.select_related('sale_item__tax_group') if i.price_at_sale]
     if not items:
         raise FiscalPrintError('Sale has no items to fiscalize.')
     for item in items:

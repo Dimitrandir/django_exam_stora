@@ -105,3 +105,87 @@ class DeskReaderState(models.Model):
 
     def __str__(self):
         return f'{self.port} {self.problem or "ok"} {self.seen_at}'
+
+
+class AccessPackage(models.Model):
+    """Something the reception sells onto a card: a pass (single visit or
+    "N visits within 35 days") or an instructor-only service. Mirrors one
+    item of MISTd's price list; the numbers STORA writes into MISTd for it
+    live here, the price lives on `product` (what the fiscal receipt shows).
+    A free package (MULTISPORT, corrections) has no product: no receipt.
+    Filled with `manage.py import_packages <file.json>`, kept in the admin."""
+    PASS = 'pass'
+    SERVICE = 'service'
+    KIND_CHOICES = [(PASS, _('pass')), (SERVICE, _('instructor service'))]
+
+    name = models.CharField(_('name'), max_length=90)
+    kind = models.CharField(_('kind'), max_length=10, choices=KIND_CHOICES, default=PASS)
+    mist_price_list_id = models.BigIntegerField(_('MISTd price list id'), unique=True)
+    product = models.OneToOneField('products.Product', on_delete=models.PROTECT, null=True, blank=True,
+                                   related_name='access_package', verbose_name=_('product'))
+    visits = models.PositiveIntegerField(_('visits'), default=1)
+    per_day = models.PositiveIntegerField(_('entries per day'), default=0, help_text=_('0 = no daily limit'))
+    window_minutes = models.PositiveIntegerField(_('minutes window'), default=0)
+    days = models.PositiveIntegerField(_('valid days'), default=1, help_text=_('1 = only on the day of sale'))
+    zone = models.CharField(_('zone'), max_length=40, default='IN,OUT')
+    needs_name = models.BooleanField(_('needs a name'), default=False)
+    # A pass that always comes with an instructor (group classes): the
+    # instructor right is written with the pass, and the pass stays locked
+    # until a trainer is checked (see services.check_instructor).
+    instructor_service = models.ForeignKey(InstructorService, on_delete=models.PROTECT, null=True, blank=True,
+                                           related_name='packages', verbose_name=_('instructor service'))
+    instructor_visits = models.PositiveIntegerField(_('instructor trainings'), default=0)
+    instructor_per_day = models.PositiveIntegerField(_('instructor trainings per day'), default=0)
+    position = models.PositiveIntegerField(_('position'), default=0)
+    is_active = models.BooleanField(_('active'), default=True)
+
+    class Meta:
+        ordering = ['kind', 'position', 'name']
+        verbose_name = _('card package')
+        verbose_name_plural = _('card packages')
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def price(self):
+        from decimal import Decimal
+        return self.product.sell_price if self.product_id else Decimal('0.00')
+
+    @property
+    def with_instructor(self):
+        return self.instructor_service_id is not None
+
+
+class CardSale(models.Model):
+    """One package sold onto a card from the "New card" screen. MISTd gets
+    the card itself (the ids below); the money is in `sale` (a normal STORA
+    sale, so reports, storno and the fiscal receipt work as for anything
+    else). No `sale` for a free package."""
+    created_at = models.DateTimeField(_('time'), auto_now_add=True)
+    sold_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                related_name='card_sales', verbose_name=_('sold by'))
+    card_code = models.CharField(_('card'), max_length=24, db_index=True)
+    holder_name = models.CharField(_('name'), max_length=100, blank=True)
+    package = models.ForeignKey(AccessPackage, on_delete=models.PROTECT, related_name='sales',
+                                verbose_name=_('package'))
+    package_name = models.CharField(_('package name'), max_length=90)
+    sale = models.OneToOneField('sales.SaleAttributes', on_delete=models.PROTECT, null=True, blank=True,
+                                related_name='card_sale', verbose_name=_('sale'))
+    price = models.DecimalField(_('price'), max_digits=9, decimal_places=2, default=0)
+    valid_from = models.DateField(_('valid from'))
+    valid_to = models.DateField(_('valid to'))
+    visits = models.PositiveIntegerField(_('visits'))
+    locked = models.BooleanField(_('waits for an instructor'), default=False)
+    mist_entity_id = models.BigIntegerField(_('MISTd card id'), null=True, blank=True)
+    mist_document_id = models.BigIntegerField(_('MISTd sale id'))
+    mist_rfid_tag_id = models.BigIntegerField(_('MISTd pass id'), null=True, blank=True)
+    mist_svc_tag_id = models.BigIntegerField(_('MISTd instructor right id'), null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = _('card sale')
+        verbose_name_plural = _('card sales')
+
+    def __str__(self):
+        return f'{self.card_code} {self.package_name} {self.created_at:%d.%m.%Y %H:%M}'
