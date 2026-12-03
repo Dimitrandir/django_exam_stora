@@ -925,6 +925,9 @@ class NameSearchTests(TestCase):
         self.assertTrue(found[0]['active'])
         self.assertFalse(found[1]['active'])
         self.assertEqual(found[1]['valid_to'], '04.11.2026')
+        self.assertEqual([(x['service'], x['left'], x['bought'], x['instructor']) for x in found[0]['services']],
+                         [('КОРЕКЦИЯ 08', 5, 7, False), ('Инструктор 07', 6, 7, True)])
+        self.assertEqual([(x['service'], x['left']) for x in found[1]['services']], [('КОРЕКЦИЯ 08', 0)])
         self.assertEqual(find_cards_by_name('x', self.now, client=mist), [])
 
     def test_view_lists_several_matches(self):

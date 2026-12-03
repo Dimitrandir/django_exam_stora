@@ -4784,3 +4784,22 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
     font-size: 0.875rem;
     color: #5b6773;
 }
+
+.name-result__service {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.95rem;
+}
+
+.name-result__service--coach .name-result__service-name::before {
+    content: "+ ";
+    color: #5b6773;
+}
+
+.name-result__left {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}

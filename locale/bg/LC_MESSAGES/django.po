@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: STORA\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 21:52+0000\n"
+"POT-Creation-Date: 2026-12-03 21:58+0000\n"
 "PO-Revision-Date: 2026-10-02 00:00+0000\n"
 "Language-Team: Bulgarian\n"
 "Language: bg\n"
@@ -274,7 +274,7 @@ msgid "Pass"
 msgstr "Пропуск"
 
 #: STORA/access/services.py:34
-#: STORA/access/templates/access/card_check.html:83
+#: STORA/access/templates/access/card_check.html:89
 msgid "Instructor"
 msgstr "Треньор"
 
@@ -300,7 +300,7 @@ msgid "Used up"
 msgstr "Изчерпан"
 
 #: STORA/access/services.py:43
-#: STORA/access/templates/access/card_check.html:77
+#: STORA/access/templates/access/card_check.html:83
 #: STORA/revisions/models.py:16
 msgid "Cancelled"
 msgstr "Анулирана"
@@ -459,7 +459,7 @@ msgid "Tap the card on the turnstile"
 msgstr "Допри картата до турникета"
 
 #: STORA/access/templates/access/card_check.html:34
-#: STORA/access/templates/access/card_check.html:164
+#: STORA/access/templates/access/card_check.html:170
 msgid "Desk reader ready: touch a card"
 msgstr "Четецът е готов: допри карта"
 
@@ -475,33 +475,36 @@ msgstr[0] "%(n)s карта за „%(q)s“. Избери правилната:
 msgstr[1] "%(n)s карти за „%(q)s“. Избери правилната:"
 
 #: STORA/access/templates/access/card_check.html:51
-#: STORA/access/templates/access/card_check.html:75
+#: STORA/access/templates/access/card_check.html:81
 msgid "No name"
 msgstr "Без име"
 
-#: STORA/access/templates/access/card_check.html:53
-#| msgid "Active"
+#: STORA/access/templates/access/card_check.html:56
+#, python-format
+msgid "%(left)s of %(bought)s left"
+msgstr "остават %(left)s от %(bought)s"
+
+#: STORA/access/templates/access/card_check.html:59
 msgctxt "card"
 msgid "Active"
 msgstr "Активна"
 
-#: STORA/access/templates/access/card_check.html:53
-#| msgid "Not active"
+#: STORA/access/templates/access/card_check.html:59
 msgctxt "card"
 msgid "Not active"
 msgstr "Неактивна"
 
-#: STORA/access/templates/access/card_check.html:53
+#: STORA/access/templates/access/card_check.html:59
 #, python-format
 msgid "until %(date)s"
 msgstr "до %(date)s"
 
-#: STORA/access/templates/access/card_check.html:59
+#: STORA/access/templates/access/card_check.html:65
 #, python-format
 msgid "No card with the name “%(q)s”."
 msgstr "Няма карта с име „%(q)s“."
 
-#: STORA/access/templates/access/card_check.html:66
+#: STORA/access/templates/access/card_check.html:72
 #, python-format
 msgid ""
 "Card %(code)s is not in the turnstile program. It has never been sold or "
@@ -510,126 +513,126 @@ msgstr ""
 "Карта %(code)s я няма в програмата на турникетите. Никога не е продавана или"
 " ползвана."
 
-#: STORA/access/templates/access/card_check.html:68 STORA/sales/models.py:17
+#: STORA/access/templates/access/card_check.html:74 STORA/sales/models.py:17
 #: STORA/sales/templates/sales/sale_add.html:311
 #: STORA/sales/templates/sales/sale_add.html:461
 msgid "Card"
 msgstr "Карта"
 
-#: STORA/access/templates/access/card_check.html:70
+#: STORA/access/templates/access/card_check.html:76
 msgid "Has an active pass"
 msgstr "Има активен пропуск"
 
-#: STORA/access/templates/access/card_check.html:70
+#: STORA/access/templates/access/card_check.html:76
 msgid "Check the instructor first"
 msgstr "Първо отбележи инструктора"
 
-#: STORA/access/templates/access/card_check.html:70
+#: STORA/access/templates/access/card_check.html:76
 msgid "No active pass"
 msgstr "Няма активен пропуск"
 
-#: STORA/access/templates/access/card_check.html:76
+#: STORA/access/templates/access/card_check.html:82
 #, python-format
 msgid "Issued %(date)s"
 msgstr "Издадена %(date)s"
 
-#: STORA/access/templates/access/card_check.html:86
+#: STORA/access/templates/access/card_check.html:92
 #, python-format
 msgid "%(left)s of %(bought)s trainings left"
 msgstr "остават %(left)s от %(bought)s тренировки"
 
-#: STORA/access/templates/access/card_check.html:87
+#: STORA/access/templates/access/card_check.html:93
 #, python-format
 msgid "today %(left)s of %(per_day)s"
 msgstr "днес %(left)s от %(per_day)s"
 
-#: STORA/access/templates/access/card_check.html:92
+#: STORA/access/templates/access/card_check.html:98
 msgid "Tap the trainer to check them in:"
 msgstr "Докосни треньора, за да го отбележиш:"
 
-#: STORA/access/templates/access/card_check.html:115
-#: STORA/access/templates/access/card_check.html:279
-#: STORA/access/templates/access/card_check.html:280
+#: STORA/access/templates/access/card_check.html:121
+#: STORA/access/templates/access/card_check.html:285
+#: STORA/access/templates/access/card_check.html:286
 #: STORA/products/templates/products/product_history.html:4
 msgid "History"
 msgstr "История"
 
-#: STORA/access/templates/access/card_check.html:199
+#: STORA/access/templates/access/card_check.html:205
 msgid "Waiting for the card at T1..."
 msgstr "Чакам картата на Т1..."
 
-#: STORA/access/templates/access/card_check.html:204
+#: STORA/access/templates/access/card_check.html:210
 msgid "No card was tapped. Try again."
 msgstr "Не е допряна карта. Опитай пак."
 
-#: STORA/access/templates/access/card_check.html:213
+#: STORA/access/templates/access/card_check.html:219
 #: STORA/sales/templates/sales/sale_add.html:902
 msgid "The turnstile program is not answering."
 msgstr "Програмата на турникетите не отговаря."
 
-#: STORA/access/templates/access/card_check.html:229
-#: STORA/access/templates/access/card_check.html:233
+#: STORA/access/templates/access/card_check.html:235
+#: STORA/access/templates/access/card_check.html:239
 msgid "of"
 msgstr "от"
 
-#: STORA/access/templates/access/card_check.html:233
+#: STORA/access/templates/access/card_check.html:239
 msgid "no limit"
 msgstr "без лимит"
 
-#: STORA/access/templates/access/card_check.html:241 STORA/orders/models.py:62
+#: STORA/access/templates/access/card_check.html:247 STORA/orders/models.py:62
 #: STORA/orders/templates/orders/order_list.html:76
 #: STORA/pricelists/templates/pricelists/price_list_list.html:52
 #: STORA/revisions/templates/revisions/revision_list.html:33
 msgid "Status"
 msgstr "Статус"
 
-#: STORA/access/templates/access/card_check.html:242
+#: STORA/access/templates/access/card_check.html:248
 msgid "Kind"
 msgstr "Вид"
 
-#: STORA/access/templates/access/card_check.html:243
-#: STORA/access/templates/access/card_check.html:274
+#: STORA/access/templates/access/card_check.html:249
+#: STORA/access/templates/access/card_check.html:280
 msgid "Service"
 msgstr "Услуга"
 
-#: STORA/access/templates/access/card_check.html:244
+#: STORA/access/templates/access/card_check.html:250
 #: STORA/sales/templates/sales/fiscal_reports.html:76
 #: STORA/sales/templates/sales/sale_add.html:477
 msgid "From"
 msgstr "От"
 
-#: STORA/access/templates/access/card_check.html:245
+#: STORA/access/templates/access/card_check.html:251
 #: STORA/sales/templates/sales/fiscal_reports.html:80
 #: STORA/sales/templates/sales/sale_add.html:481
 msgid "To"
 msgstr "До"
 
-#: STORA/access/templates/access/card_check.html:246
+#: STORA/access/templates/access/card_check.html:252
 msgid "Visits left"
 msgstr "Остават посещения"
 
-#: STORA/access/templates/access/card_check.html:247
+#: STORA/access/templates/access/card_check.html:253
 msgid "Left today"
 msgstr "Остават днес"
 
-#: STORA/access/templates/access/card_check.html:248
+#: STORA/access/templates/access/card_check.html:254
 #: STORA/deliveries/templates/deliveries/_delivery_items_table.html:137
 msgid "Type"
 msgstr "Вид"
 
-#: STORA/access/templates/access/card_check.html:249
+#: STORA/access/templates/access/card_check.html:255
 msgid "No rights on this card."
 msgstr "Няма права на тази карта."
 
-#: STORA/access/templates/access/card_check.html:252
+#: STORA/access/templates/access/card_check.html:258
 msgid "Rights on the card"
 msgstr "Права на картата"
 
-#: STORA/access/templates/access/card_check.html:253
+#: STORA/access/templates/access/card_check.html:259
 msgid "Rights"
 msgstr "Права"
 
-#: STORA/access/templates/access/card_check.html:270
+#: STORA/access/templates/access/card_check.html:276
 #: STORA/orders/templates/orders/order_list.html:72
 #: STORA/products/templates/products/product_history.html:47
 #: STORA/products/templates/products/product_history.html:80
@@ -640,7 +643,7 @@ msgstr "Права"
 msgid "Date"
 msgstr "Дата"
 
-#: STORA/access/templates/access/card_check.html:271
+#: STORA/access/templates/access/card_check.html:277
 #: STORA/deliveries/templates/deliveries/deliveries_list.html:19
 #: STORA/reports/templates/reports/sales_report.html:86
 #: STORA/sales/templates/sales/refund_find.html:69
@@ -648,20 +651,20 @@ msgstr "Дата"
 msgid "Time"
 msgstr "Час"
 
-#: STORA/access/templates/access/card_check.html:272
+#: STORA/access/templates/access/card_check.html:278
 #: STORA/products/templates/products/product_history.html:48
 msgid "Event"
 msgstr "Събитие"
 
-#: STORA/access/templates/access/card_check.html:273
+#: STORA/access/templates/access/card_check.html:279
 msgid "Details"
 msgstr "Подробности"
 
-#: STORA/access/templates/access/card_check.html:275
+#: STORA/access/templates/access/card_check.html:281
 msgid "Turnstile"
 msgstr "Турникет"
 
-#: STORA/access/templates/access/card_check.html:276
+#: STORA/access/templates/access/card_check.html:282
 msgid "Nothing has happened with this card yet."
 msgstr "С тази карта още нищо не се е случвало."
 

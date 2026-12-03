@@ -473,7 +473,17 @@ def find_cards_by_name(text, now, client=None):
                             select='ID,EntName,EntSurname,EntDate,EntInvalid,More')
     ids = _id_list(e.get('ID') for e in entities)
     tags = client.query('AccessTags', f'PassingEntity IN ({ids})',
-                        select='ID,TagType,TagCode,PassingEntity,ValidFrom,ValidTo,VisitCount') if ids else []
+                        select='ID,TagType,TagCode,PassingEntity,PriceListID,ValidFrom,ValidTo,StartCount,VisitCount'
+                        ) if ids else []
+    sale_rows = _rows_by_id(client, 'SaleDocumentRows', [t.get('PriceListID') for t in tags], select='ID,PriceListID')
+    price_list = _rows_by_id(client, 'PriceList', [r.get('PriceListID') for r in sale_rows.values()],
+                             select='ID,SvcName')
+
+    def service_name(tag):
+        row = sale_rows.get(_int(tag.get('PriceListID')))
+        item = price_list.get(_int(row.get('PriceListID'))) if row else None
+        return (item or {}).get('SvcName') or ''
+
     by_entity = {}
     for tag in tags:
         by_entity.setdefault(_int(tag.get('PassingEntity')), []).append(tag)
@@ -489,10 +499,21 @@ def find_cards_by_name(text, now, client=None):
         svc = [t for t in own if t.get('TagType') == 'svc']
         active = not _int(entity.get('EntInvalid')) and any(
             tag_status(t, entity, now) == 'active' or is_locked_pass(t, svc, now) for t in own)
+        # What the card is on now: every running pass/instructor right; for a
+        # card with nothing running, its newest pass (so you see what it had).
+        running = [t for t in own if t.get('TagType') in ('rfid', 'svc') and not _int(entity.get('EntInvalid')) and (
+            tag_status(t, entity, now) == 'active' or is_locked_pass(t, svc, now))]
+        if not running:
+            passes = sorted((t for t in own if t.get('TagType') == 'rfid'), key=lambda t: -(_int(t.get('ID')) or 0))
+            running = passes[:1]
+        running.sort(key=lambda t: (t.get('TagType') != 'rfid', -(_int(t.get('ID')) or 0)))
+        services = [{'service': service_name(t) or str(TAG_KIND_LABELS.get(t.get('TagType'), '')),
+                     'left': _int(t.get('VisitCount')) or 0, 'bought': _int(t.get('StartCount')) or 0,
+                     'instructor': t.get('TagType') == 'svc'} for t in running]
         more = parse_more(entity.get('More'))[0] or {}
         name = (entity.get('EntName') or '').strip() or ((more.get('id') or {}).get('name') or '').strip()
         found.append({'entity': _int(entity.get('ID')), 'name': name, 'codes': codes, 'code': codes[0],
-                      'valid_to': _fmt(valid_to, with_time=False), 'active': active,
+                      'valid_to': _fmt(valid_to, with_time=False), 'active': active, 'services': services,
                       'issued': _fmt(timelog_to_datetime(entity.get('EntDate')), with_time=False)})
     found.sort(key=lambda c: not c['active'])   # stable: active first, newest first inside each group
     return found

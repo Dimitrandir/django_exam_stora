@@ -50,6 +50,12 @@
                                href="?code={{ c.code|urlencode }}{% if embedded %}&embed=1{% endif %}">
                                 <span class="name-result__name">{{ c.name|default:_("No name") }}</span>
                                 <span class="name-result__code">{{ c.codes|join:", " }}</span>
+                                {% for sv in c.services %}
+                                    <span class="name-result__service{% if sv.instructor %} name-result__service--coach{% endif %}">
+                                        <span class="name-result__service-name">{{ sv.service }}</span>
+                                        <span class="name-result__left">{% blocktranslate with left=sv.left bought=sv.bought %}{{ left }} of {{ bought }} left{% endblocktranslate %}</span>
+                                    </span>
+                                {% endfor %}
                                 <span class="name-result__state">{% if c.active %}{% translate "Active" context "card" %}{% else %}{% translate "Not active" context "card" %}{% endif %}{% if c.valid_to %} · {% blocktranslate with date=c.valid_to %}until {{ date }}{% endblocktranslate %}{% endif %}</span>
                             </a>
                         </li>
