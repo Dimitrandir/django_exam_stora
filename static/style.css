@@ -4803,3 +4803,57 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+
+/* Card check: Extend / Renew / Staff entry under the card summary. */
+.card-actions {
+    margin: 0.75rem 0 1rem;
+}
+
+.card-actions__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.card-actions__what {
+    font-weight: 600;
+    margin-right: 0.5rem;
+}
+
+.card-actions__inline {
+    display: inline;
+    margin: 0;
+}
+
+.card-actions__note {
+    font-size: 0.875rem;
+    color: #8a4b08;
+}
+
+.card-extend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+    padding: 0.75rem 1rem;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid #dfe5ec;
+    max-width: 760px;
+}
+
+.card-extend[hidden] {
+    display: none;
+}
+
+.card-extend__label {
+    font-weight: 600;
+}
+
+.card-extend__date {
+    padding: 0.4rem 0.7rem;
+    border: 1px solid #c9d2dc;
+    border-radius: 10px;
+}

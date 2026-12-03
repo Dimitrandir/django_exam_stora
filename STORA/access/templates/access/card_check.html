@@ -85,6 +85,40 @@
                 </div>
             </section>
 
+            {% if actions %}
+                <section class="card-actions" aria-label="{% translate "Card actions" %}">
+                    <div class="card-actions__bar">
+                        <span class="card-actions__what">{{ actions.service }}{% if actions.ends %} · {% blocktranslate with date=actions.ends|date:"d.m.Y" %}until {{ date }}{% endblocktranslate %}{% endif %}</span>
+                        <button type="button" class="pill-btn pill-btn--outline" id="card-extend-toggle" aria-expanded="false"
+                                aria-controls="card-extend-form">{% translate "Extend" %}</button>
+                        {% if actions.renew %}
+                            <button type="button" class="pill-btn pill-btn--outline" id="card-renew-btn"
+                                    data-renew="{{ actions.renew_json }}">{% translate "Renew" %}</button>
+                        {% endif %}
+                        <form method="post" action="{% url 'card_staff_entry' %}" class="card-actions__inline" id="card-staff-entry-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="code" value="{{ overview.code }}">
+                            <input type="hidden" name="pass_id" value="{{ actions.pass_id }}">
+                            {% if embedded %}<input type="hidden" name="embed" value="1">{% endif %}
+                            <button type="submit" class="pill-btn pill-btn--outline"{% if actions.entry_reason %} disabled title="{{ actions.entry_reason }}"{% endif %}>{% translate "Staff entry" %}</button>
+                        </form>
+                        {% if actions.entry_reason %}<span class="card-actions__note">{% translate "Staff entry:" %} {{ actions.entry_reason }}</span>{% endif %}
+                    </div>
+                    <form method="post" action="{% url 'card_extend' %}" class="card-extend" id="card-extend-form" hidden>
+                        {% csrf_token %}
+                        <input type="hidden" name="code" value="{{ overview.code }}">
+                        <input type="hidden" name="entity_id" value="{{ actions.entity_id }}">
+                        {% if embedded %}<input type="hidden" name="embed" value="1">{% endif %}
+                        <label class="card-extend__label" for="card-extend-date">{% translate "New end date" %}</label>
+                        <input type="date" name="new_to" id="card-extend-date" class="card-extend__date" required
+                               min="{{ actions.min_date }}" value="{{ actions.ends_iso }}" data-from="{{ actions.ends_iso|default:actions.min_date }}">
+                        <button type="button" class="card-line-chip" data-add-days="7">{% translate "+7 days" %}</button>
+                        <button type="button" class="card-line-chip" data-add-days="14">{% translate "+14 days" %}</button>
+                        <button type="submit" class="pill-btn">{% translate "Save" %}</button>
+                    </form>
+                </section>
+            {% endif %}
+
             {% for item in overview.coached %}
                 <section class="coach-panel" aria-label="{% translate "Instructor" %}">
                     <div class="coach-panel__head">
@@ -141,6 +175,45 @@ document.getElementById('card-check-code').addEventListener('keydown', function 
 });
 // After a check the code stays selected, so the next scan replaces it.
 document.getElementById('card-check-code').select();
+
+// Card actions: "Extend" opens a date box (a few quick +days), "Staff entry"
+// asks once, "Renew" puts the same package into the cash register's cart.
+(function () {
+    var toggle = document.getElementById('card-extend-toggle');
+    if (!toggle) { return; }
+    var form = document.getElementById('card-extend-form');
+    var dateInput = document.getElementById('card-extend-date');
+    toggle.addEventListener('click', function () {
+        form.hidden = !form.hidden;
+        toggle.setAttribute('aria-expanded', form.hidden ? 'false' : 'true');
+        toggle.classList.toggle('is-active', !form.hidden);
+        if (!form.hidden) { dateInput.focus(); }
+    });
+    form.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-add-days]');
+        if (!btn) { return; }
+        var base = new Date((dateInput.value || dateInput.dataset.from) + 'T00:00:00');
+        base.setDate(base.getDate() + parseInt(btn.dataset.addDays, 10));
+        var iso = base.getFullYear() + '-' + String(base.getMonth() + 1).padStart(2, '0') + '-' + String(base.getDate()).padStart(2, '0');
+        dateInput.value = iso < dateInput.min ? dateInput.min : iso;
+    });
+    var entry = document.getElementById('card-staff-entry-form');
+    entry.addEventListener('submit', function (e) {
+        if (!window.confirm('{% translate "Take one visit off this card without passing the turnstile?" %}')) { e.preventDefault(); }
+    });
+    var renew = document.getElementById('card-renew-btn');
+    if (renew) {
+        renew.addEventListener('click', function () {
+            var data = JSON.parse(renew.dataset.renew);
+            // Inside the register's window: hand it over without leaving the sale.
+            if (window.parent !== window && typeof window.parent.storaRenewCard === 'function') {
+                window.parent.storaRenewCard(data);
+            } else {
+                window.location = '{% url "sale_add" %}?renew=' + encodeURIComponent(JSON.stringify(data));
+            }
+        });
+    }
+})();
 
 // One tap = one check: once a trainer is tapped, all trainer buttons lock
 // until the page comes back (the server checks again anyway).

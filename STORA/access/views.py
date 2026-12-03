@@ -1,3 +1,4 @@
+from datetime import date
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -12,6 +13,7 @@ from django.utils.translation import gettext as _, gettext_noop
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST
 
+from .card_actions import card_actions, extend_card, staff_entry
 from .mist import TAG_CODE_RE, MistError
 from .models import Trainer
 from .services import (CheckRefused, card_overview, check_instructor, desk_reader_poll, find_cards_by_name,
@@ -62,22 +64,23 @@ def _fill_card_check(context, text, now):
         overview = card_overview(text, now)
         has_digit = any(ch.isdigit() for ch in text)
         if overview['rights'] or overview['history'] or has_digit:
-            _show_overview(context, overview)
+            _show_overview(context, overview, now)
             return
     if not name_search_words(text):
         context['error'] = _('Write at least 2 letters of the name, or scan the card.')
         return
     found = find_cards_by_name(text, now)
     if len(found) == 1:
-        _show_overview(context, card_overview(found[0]['code'], now))
+        _show_overview(context, card_overview(found[0]['code'], now), now)
         return
     context['name_searched'] = True
     context['name_search'] = text
     context['name_results'] = found
 
 
-def _show_overview(context, overview):
+def _show_overview(context, overview, now):
     context['overview'] = overview
+    context['actions'] = card_actions(overview, now.date())
     context['rights_data'] = overview['rights']
     context['history_data'] = overview['history']
 
@@ -156,3 +159,52 @@ def card_brief(request):
                'status': r['status']}
               for r in overview['rights'] if r['status'] in ('active', 'locked', 'not_yet')]
     return JsonResponse({'code': overview['code'], 'name': card.get('name') or '', 'active': active})
+
+
+def _back_to_card(request, code):
+    params = {'code': code}
+    if request.POST.get('embed') == '1':
+        params['embed'] = '1'
+    return redirect(reverse('card_check') + '?' + urlencode(params))
+
+
+@login_required
+@permission_required('sales.add_saleattributes', raise_exception=True)
+@require_POST
+def card_extend(request):
+    """"Extend": a new end date for the card's current pass."""
+    code = (request.POST.get('code') or '').strip().upper()
+    try:
+        new_to = date.fromisoformat(request.POST.get('new_to') or '')
+    except ValueError:
+        messages.error(request, _('Pick the new end date.'))
+        return _back_to_card(request, code)
+    try:
+        change = extend_card(code, request.POST.get('entity_id'), new_to, request.user, reception_now())
+    except CheckRefused as exc:
+        messages.error(request, str(exc))
+    except MistError:
+        messages.error(request, _(MIST_DOWN))
+    else:
+        messages.success(request, _('Card %(code)s now runs until %(date)s.') % {
+            'code': code, 'date': change.new_valid_to.strftime('%d.%m.%Y')})
+    return _back_to_card(request, code)
+
+
+@login_required
+@permission_required('sales.add_saleattributes', raise_exception=True)
+@require_POST
+def card_staff_entry(request):
+    """"Staff entry": one visit off without passing the turnstile."""
+    code = (request.POST.get('code') or '').strip().upper()
+    try:
+        change = staff_entry(code, int(request.POST.get('pass_id') or 0), request.user, reception_now())
+    except (TypeError, ValueError):
+        messages.error(request, _('The request was not complete. Scan the card again.'))
+    except CheckRefused as exc:
+        messages.error(request, str(exc))
+    except MistError:
+        messages.error(request, _(MIST_DOWN))
+    else:
+        messages.success(request, _('One visit taken off. %(left)s left.') % {'left': change.visits_left})
+    return _back_to_card(request, code)

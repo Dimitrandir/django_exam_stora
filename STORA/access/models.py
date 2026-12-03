@@ -189,3 +189,31 @@ class CardSale(models.Model):
 
     def __str__(self):
         return f'{self.card_code} {self.package_name} {self.created_at:%d.%m.%Y %H:%M}'
+
+
+class CardChange(models.Model):
+    """A change made to a card from the Card check screen: the end date moved
+    ("Extend") or one visit taken off without passing the turnstile ("Staff
+    entry"). MISTd holds the change itself; this is who did it and when."""
+    EXTEND = 'extend'
+    STAFF_ENTRY = 'staff_entry'
+    KIND_CHOICES = [(EXTEND, _('Extend')), (STAFF_ENTRY, _('Staff entry'))]
+
+    created_at = models.DateTimeField(_('time'), auto_now_add=True)
+    made_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                related_name='card_changes', verbose_name=_('made by'))
+    kind = models.CharField(_('kind'), max_length=20, choices=KIND_CHOICES)
+    card_code = models.CharField(_('card'), max_length=24, db_index=True)
+    mist_entity_id = models.BigIntegerField(_('MISTd card id'), null=True, blank=True)
+    old_valid_to = models.DateField(_('old end date'), null=True, blank=True)
+    new_valid_to = models.DateField(_('new end date'), null=True, blank=True)
+    visits_left = models.IntegerField(_('visits left after'), null=True, blank=True)
+    mist_log_id = models.BigIntegerField(_('MISTd event id'), null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = _('card change')
+        verbose_name_plural = _('card changes')
+
+    def __str__(self):
+        return f'{self.card_code} {self.get_kind_display()} {self.created_at:%d.%m.%Y %H:%M}'

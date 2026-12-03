@@ -512,6 +512,29 @@
                 bootstrap.Modal.getOrCreateInstance(modalEl).show();
             });
             modalEl.addEventListener('shown.bs.modal', () => frame.focus());
+            // "Renew" on Card check: the same package for the next period goes
+            // into this cart (the card window opens filled in). Called from the
+            // Card check window, or from ?renew=... when Card check was opened
+            // on its own page.
+            function renew(data) {
+                const product = productsData.find((p) => String(p.id) === String(data.product));
+                if (!product || !product.card) return;
+                addProductToCart(product, data);
+            }
+            window.storaRenewCard = function (data) {
+                const m = bootstrap.Modal.getOrCreateInstance(modalEl);
+                if (modalEl.classList.contains('show')) {
+                    modalEl.addEventListener('hidden.bs.modal', () => renew(data), {once: true});
+                    m.hide();
+                } else {
+                    renew(data);
+                }
+            };
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('renew')) {
+                try { renew(JSON.parse(params.get('renew'))); } catch (e) { /* a broken link: just the register */ }
+                history.replaceState(null, '', window.location.pathname);
+            }
             modalEl.addEventListener('hidden.bs.modal', () => {
                 frame.src = 'about:blank';   // stops the reader polling in the page
                 const search = document.getElementById('sale-item-search-input');
@@ -915,13 +938,24 @@
                 done({code: code, name: name, from: fromInput.value, to: toInput.value});
             });
 
-            return function (product, callback) {
+            // `preset` (Renew from Card check): the same card, name and the
+            // next period are filled in; the cashier only confirms.
+            return function (product, callback, preset) {
                 current = product; onDone = callback; briefFor = ''; lastTapId = null;
                 title.textContent = product.name;
                 codeInput.value = ''; nameInput.value = '';
                 nameLabel.textContent = product.card.needs_name ? '{% translate "Name" %} *' : '{% translate "Name (optional)" %}';
                 info.hidden = true; showError('');
                 setPeriod('package');
+                if (preset) {
+                    codeInput.value = preset.code || '';
+                    nameInput.value = preset.name || '';
+                    if (preset.from) {
+                        fromInput.value = preset.from;
+                        toInput.value = preset.to || addDays(preset.from, Math.max(product.card.days, 1) - 1);
+                    }
+                    lookUp();
+                }
                 reader.hidden = true;
                 poll();
                 pollTimer = setInterval(poll, 500);
@@ -1573,7 +1607,7 @@
             saleItemsTable.scrollToRow(row, 'nearest', false).catch(() => {});
         }
 
-        function addProductToCart(product) {
+        function addProductToCart(product, cardPreset) {
             clearHeaderChangeDisplay();
             // A card package is never "+1" on an existing line: each one
             // goes onto its own card, asked for in the card window first.
@@ -1584,7 +1618,7 @@
                         scrollToRowSafely(row);
                         saveDraft();
                     });
-                });
+                }, cardPreset);
                 return;
             }
             const existing = saleItemsTable.getRows()

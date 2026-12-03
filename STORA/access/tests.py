@@ -256,7 +256,8 @@ class CardCheckViewTests(TestCase):
 
     def test_shows_the_card(self):
         self.client.force_login(self.cashier)
-        with patch('STORA.access.services.MistClient', return_value=FakeMist(coached_card_tables())):
+        with patch('STORA.access.services.MistClient', return_value=FakeMist(coached_card_tables())), \
+                patch('STORA.access.views.reception_now', return_value=NOW):
             response = self.client.get(self.url, {'code': 'ABC123'}, HTTP_ACCEPT_LANGUAGE='en')
         self.assertContains(response, 'Has an active pass')
         self.assertContains(response, 'ТЕСТ ТРЕНЬОР')
@@ -960,3 +961,88 @@ class NameSearchTests(TestCase):
         self.client.force_login(self.cashier)
         response = self.client.get(self.url, {'embed': '1'})
         self.assertEqual(response.headers.get('X-Frame-Options'), 'SAMEORIGIN')
+
+
+from datetime import date  # noqa: E402
+
+from .card_actions import card_actions, extend_card, staff_entry  # noqa: E402
+from .models import CardChange  # noqa: E402
+
+
+class CardActionsTests(TestCase):
+    def setUp(self):
+        self.enterContext(translation.override('en'))
+        self.user = User.objects.create_user(username='act-desk', password='pass12345', role=User.CASHIER)
+        self.package = AccessPackage.objects.create(
+            name='КОРЕКЦИЯ 08', mist_price_list_id=301, visits=7, per_day=7, window_minutes=120, days=35,
+            product=Product.objects.create(internal_code='K301', name='КОРЕКЦИЯ 08', sell_price=Decimal('50')))
+
+    def test_actions_for_a_running_card(self):
+        mist = FakeMist(coached_card_tables())
+        actions = card_actions(card_overview('ABC123', NOW, client=mist), NOW.date())
+        self.assertEqual((actions['pass_id'], actions['entity_id']), (401, 100))
+        self.assertEqual(actions['ends'], date(2027, 1, 1))     # the instructor right runs longer
+        self.assertEqual(actions['entry_reason'], '')
+        self.assertEqual(actions['renew'], {
+            'product': self.package.product_id, 'package': 'КОРЕКЦИЯ 08', 'code': 'ABC123', 'name': 'ТЕСТ ТРЕНЬОР',
+            'from': '2027-01-02', 'to': '2027-02-05'})
+
+    def test_staff_entry_takes_one_visit_and_counts_today(self):
+        mist = FakeMist(coached_card_tables())
+        change = staff_entry('abc123', 401, self.user, NOW, client=mist)
+        tag = mist.get('AccessTags', 401)
+        self.assertEqual((tag['VisitCount'], tag['CirRem']), (4, 3))
+        (log,) = [w[2] for w in mist.writes if w[0] == 'POST' and w[1] == 'AccessLog']
+        self.assertEqual((log['EventWhat'], log['TagCode'], log['Destination']), ('dec', 'ABC123', '201'))
+        self.assertEqual((change.kind, change.visits_left, change.made_by), (CardChange.STAFF_ENTRY, 4, self.user))
+
+    def test_staff_entry_refused_on_a_locked_pass_and_a_wrong_card(self):
+        mist = FakeMist(locked_card_tables())
+        with self.assertRaisesMessage(CheckRefused, 'Check the instructor first'):
+            staff_entry('ABC123', 401, self.user, NOW, client=mist)
+        with self.assertRaisesMessage(CheckRefused, 'not on card'):
+            staff_entry('FFFF00', 401, self.user, NOW, client=mist)
+        self.assertEqual(mist.writes, [])
+
+    def test_extend_keeps_a_locked_pass_locked(self):
+        tables = locked_card_tables()
+        mist = FakeMist(tables)
+        change = extend_card('ABC123', 100, date(2027, 2, 1), self.user, NOW, client=mist)
+        new_end = TL(datetime(2027, 2, 1, 23, 59, 59))
+        self.assertEqual(mist.get('AccessTags', 402)['ValidTo'], new_end)                     # instructor right
+        self.assertEqual(mist.get('AccessTags', 401)['ValidTo'], TL(datetime(2026, 12, 2, 23, 59, 59)))  # still locked
+        self.assertEqual([mist.get('SaleDocumentRows', i)['ValidTo'] for i in (201, 202)], [new_end, new_end])
+        self.assertEqual((change.old_valid_to, change.new_valid_to), (date(2027, 1, 1), date(2027, 2, 1)))
+
+    def test_extend_moves_a_normal_pass_and_refuses_the_past(self):
+        tables = coached_card_tables()
+        tables['AccessTags'] = [t for t in tables['AccessTags'] if t['TagType'] == 'rfid']
+        mist = FakeMist(tables)
+        extend_card('ABC123', 100, date(2026, 12, 20), self.user, NOW, client=mist)
+        self.assertEqual(mist.get('AccessTags', 401)['ValidTo'], TL(datetime(2026, 12, 20, 23, 59, 59)))
+        with self.assertRaisesMessage(CheckRefused, 'past'):
+            extend_card('ABC123', 100, date(2026, 12, 1), self.user, NOW, client=mist)
+        with self.assertRaisesMessage(CheckRefused, 'not on card'):
+            extend_card('ABC123', 999, date(2026, 12, 20), self.user, NOW, client=mist)
+
+    def test_views_go_back_to_the_card_in_the_same_window(self):
+        self.client.force_login(self.user)
+        mist = FakeMist(coached_card_tables())
+        with patch('STORA.access.card_actions.MistClient', return_value=mist), \
+                patch('STORA.access.views.reception_now', return_value=NOW):
+            response = self.client.post(reverse('card_staff_entry'), {'code': 'ABC123', 'pass_id': '401', 'embed': '1'})
+            self.assertRedirects(response, reverse('card_check') + '?code=ABC123&embed=1', fetch_redirect_response=False)
+            response = self.client.post(reverse('card_extend'), {'code': 'ABC123', 'entity_id': '100',
+                                                                 'new_to': '2027-03-01'})
+            self.assertRedirects(response, reverse('card_check') + '?code=ABC123', fetch_redirect_response=False)
+        self.assertEqual(CardChange.objects.count(), 2)
+        self.assertEqual(mist.get('AccessTags', 401)['VisitCount'], 4)
+
+
+class LockedPassDisplayTests(TestCase):
+    def test_locked_pass_shows_its_real_end(self):
+        tables = locked_card_tables()
+        tables['SaleDocumentRows'][0]['ValidTo'] = TL(datetime(2027, 1, 6, 23, 59, 59))
+        o = card_overview('ABC123', NOW, client=FakeMist(tables))
+        pass_ = next(r for r in o['rights'] if r['kind'] == 'rfid')
+        self.assertEqual((pass_['status'], pass_['valid_to']), ('locked', '06.01.2027'))

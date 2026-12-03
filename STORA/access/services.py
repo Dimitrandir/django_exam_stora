@@ -179,7 +179,7 @@ def card_overview(code, now, client=None):
 
     sale_rows = _rows_by_id(client, 'SaleDocumentRows',
                             [t.get('PriceListID') for t in tags] + [l.get('Destination') for l in logs],
-                            select='ID,PriceListID')
+                            select='ID,PriceListID,ValidTo')
     price_list = _rows_by_id(client, 'PriceList', [r.get('PriceListID') for r in sale_rows.values()],
                              select='ID,SvcType,SvcName')
     entities = _rows_by_id(client, 'PassingEntities', [t.get('PassingEntity') for t in tags],
@@ -215,6 +215,11 @@ def card_overview(code, now, client=None):
             'status_label': str(STATUS_LABELS[status]),
             'entity_id': _int(tag.get('PassingEntity')),
             'price_list_id': _int(service.get('ID')),
+            # Where the right really ends: a coached pass is written "locked"
+            # (its own end date is yesterday), the sale line keeps the real end.
+            'ends': max([d for d in (timelog_to_datetime(tag.get('ValidTo')),
+                                     timelog_to_datetime((sale_rows.get(_int(tag.get('PriceListID'))) or {})
+                                                         .get('ValidTo'))) if d], default=None),
         })
 
     history = []
@@ -256,6 +261,12 @@ def card_overview(code, now, client=None):
                 break
         if card:
             break
+
+    # A pass waiting for an instructor is written with yesterday as its end
+    # (the lock); people need to see where it really ends.
+    for r in rights:
+        if r['status'] == 'locked' and r['ends']:
+            r['valid_to'] = _fmt(r['ends'], with_time=False)
 
     entry_rights = [r for r in rights if r['kind'] != 'svc']
     coached = coached_rights(rights, now)
