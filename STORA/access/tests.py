@@ -1035,7 +1035,11 @@ class CardActionsTests(TestCase):
         svc = AccessPackage.objects.create(
             name='Инструктор', kind=AccessPackage.SERVICE, mist_price_list_id=28116726, instructor_service=coach,
             product=Product.objects.create(internal_code='K2811', name='Инструктор', sell_price=Decimal('12.00')))
-        actions = card_actions(card_overview('ABC123', NOW, client=FakeMist(coached_card_tables())), NOW.date())
+        coached = card_actions(card_overview('ABC123', NOW, client=FakeMist(coached_card_tables())), NOW.date())
+        self.assertEqual(coached['trainers'], [])      # it already has its instructor
+        tables = coached_card_tables()
+        tables['AccessTags'] = [t for t in tables['AccessTags'] if t['TagType'] != 'svc']
+        actions = card_actions(card_overview('ABC123', NOW, client=FakeMist(tables)), NOW.date())
         offer, = actions['trainers']
         self.assertEqual((offer['name'], offer['price']), ('Инструктор', Decimal('12.00')))
         self.assertEqual(json.loads(offer['json']), {

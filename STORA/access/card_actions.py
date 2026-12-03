@@ -77,7 +77,7 @@ def card_actions(overview, today):
         }
     # A trainer onto a pass that runs now (a coached pass already has one).
     trainers = []
-    if pass_['status'] == 'active':
+    if pass_['status'] == 'active' and not any(r['kind'] == 'svc' for r in own):
         for svc in (AccessPackage.objects.filter(kind=AccessPackage.SERVICE, is_active=True, product__isnull=False)
                     .select_related('product')):
             trainers.append({
