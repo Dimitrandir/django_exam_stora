@@ -437,6 +437,13 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate "Close" %}"></button>
                 </div>
                 <div class="modal-body card-line-body">
+                    {% comment %}At the top: the card info line below appears while the
+                    cashier works and would push a tick placed under it away from a tap.{% endcomment %}
+                    <label class="card-line-trainer" id="card-line-trainer-row" hidden>
+                        <input type="checkbox" id="card-line-trainer">
+                        <span class="card-line-trainer__text">{% translate "Add a trainer" %}</span>
+                        <span class="card-line-trainer__price" id="card-line-trainer-price"></span>
+                    </label>
                     <label class="card-line-label" for="card-line-code">{% translate "Card" %}</label>
                     <div class="card-line-code-row">
                         <input type="text" id="card-line-code" class="card-line-input card-line-input--code" autocomplete="off"
@@ -851,6 +858,9 @@
             const errorBox = document.getElementById('card-line-error');
             const reader = document.getElementById('card-line-reader');
             const readerText = document.getElementById('card-line-reader-text');
+            const trainerRow = document.getElementById('card-line-trainer-row');
+            const trainerBox = document.getElementById('card-line-trainer');
+            const trainerPrice = document.getElementById('card-line-trainer-price');
             const readerUrl = '{% url "desk_reader_card" %}';
             const briefUrl = '{% url "card_brief" %}';
             const codeRe = /^[0-9A-Fa-f]{4,24}$/;
@@ -935,7 +945,9 @@
                 if (toInput.value < receptionToday) { showError('{% translate "The period is already over." %}'); return; }
                 const done = onDone;
                 bootstrap.Modal.getOrCreateInstance(modalEl).hide();
-                done({code: code, name: name, from: fromInput.value, to: toInput.value});
+                const card = {code: code, name: name, from: fromInput.value, to: toInput.value};
+                if (!trainerRow.hidden && trainerBox.checked) card.trainer = true;
+                done(card);
             });
 
             // `preset` (Renew from Card check): the same card, name and the
@@ -946,6 +958,11 @@
                 codeInput.value = ''; nameInput.value = '';
                 nameLabel.textContent = product.card.needs_name ? '{% translate "Name" %} *' : '{% translate "Name (optional)" %}';
                 info.hidden = true; showError('');
+                // "Add a trainer" only for a pass that offers it (AccessPackage.trainer_addon).
+                const addon = product.card.trainer_price;
+                trainerRow.hidden = addon === null || addon === undefined;
+                trainerBox.checked = Boolean(preset && preset.trainer);
+                trainerPrice.textContent = trainerRow.hidden ? '' : '+' + Number(addon).toFixed(2);
                 setPeriod('package');
                 if (preset) {
                     codeInput.value = preset.code || '';
@@ -1613,7 +1630,13 @@
             // goes onto its own card, asked for in the card window first.
             if (product.card) {
                 openCardWindow(product, (card) => {
-                    saleItemsTable.addRow(buildRow(product, {card: JSON.stringify(card)})).then((row) => {
+                    const overrides = {card: JSON.stringify(card)};
+                    // With the trainer add-on it is still one line: "<package> + trainer", price + add-on.
+                    if (card.trainer) {
+                        overrides.price_at_sale = round2(product.sell_price + product.card.trainer_price);
+                        overrides.product_name = product.card.trainer_name;
+                    }
+                    saleItemsTable.addRow(buildRow(product, overrides)).then((row) => {
                         updateTransactionTotal();
                         scrollToRowSafely(row);
                         saveDraft();

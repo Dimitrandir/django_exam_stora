@@ -21,7 +21,7 @@ import json
 import logging
 
 from STORA.accounts.models import Employee
-from STORA.access.cards import CardSaleError, card_lines_from_formset, sell_cards
+from STORA.access.cards import CardSaleError, card_lines_from_formset, sell_cards, trainer_line_name
 from STORA.access.models import AccessPackage
 from STORA.access.views import reception_now
 from STORA.core.mixins import StaffPermissionRequiredMixin
@@ -59,6 +59,13 @@ class _CardLinesRefused(Exception):
 
 def _can_edit_price(user):
     return user.role == Employee.MANAGER or user.is_superuser
+
+
+def _has_trainer(card_json):
+    try:
+        return bool(json.loads(card_json or '{}').get('trainer'))
+    except (ValueError, AttributeError):
+        return False
 
 
 def _enforce_effective_prices(formset):
@@ -112,8 +119,12 @@ def sales_add(request):
     # Card packages (passes, instructor services) sell onto a card: the cart
     # asks for the card before adding the line (see STORA.access.cards).
     card_packages = {p.product_id: {'package': p.pk, 'kind': p.kind, 'needs_name': p.needs_name,
-                                    'days': p.days, 'with_instructor': p.with_instructor}
-                     for p in AccessPackage.objects.filter(is_active=True, product__isnull=False)}
+                                    'days': p.days, 'with_instructor': p.with_instructor,
+                                    # "Add a trainer" in the card window (AccessPackage.trainer_addon)
+                                    'trainer_price': float(p.trainer_price) if p.offers_trainer else None,
+                                    'trainer_name': trainer_line_name(p) if p.offers_trainer else ''}
+                     for p in AccessPackage.objects.filter(is_active=True, product__isnull=False)
+                     .select_related('product')}
     products_data = []
     for product in all_products:
         match = price_list_matches.get(product.pk)
@@ -164,7 +175,8 @@ def sales_add(request):
             sale = None
             card_lines = []
             try:
-                card_lines = card_lines_from_formset(formset, request.POST, formset_prefix, reception_now().date())
+                card_lines = card_lines_from_formset(formset, request.POST, formset_prefix, reception_now().date(),
+                                                     add_trainer_price=not _can_edit_price(request.user))
             except CardSaleError as exc:
                 messages.error(request, str(exc))
                 card_error = True
@@ -292,7 +304,10 @@ def sales_add(request):
             price = float(row.get('price_at_sale') or (product.sell_price if product else 0) or 0)
             sale_items_initial.append({
                 'sale_item': product.pk if product else '',
-                'product_name': product.name if product else row.get('product_name', ''),
+                # A card line with the trainer add-on keeps its own name
+                # ("MULTISPORT + trainer"), the rest show the product's.
+                'product_name': (row.get('product_name') if product and _has_trainer(row.get('card'))
+                                 else product.name if product else row.get('product_name', '')),
                 'unit_type': product.unit_type if product else '',
                 'sale_quantity': quantity,
                 'price_at_sale': price,
@@ -338,7 +353,7 @@ class SalesDetailView(LoginRequiredMixin, StaffPermissionRequiredMixin, DetailVi
         context['sold_items_data'] = [
             {
                 'product_id': item.sale_item_id,
-                'product_name': item.sale_item.name,
+                'product_name': item.display_name,
                 'quantity': float(item.sale_quantity),
                 'price_at_sale': float(item.price_at_sale or 0),
                 'total_price_row': float(item.total_price_row or 0),
@@ -699,7 +714,7 @@ def refund_new(request, pk):
         {
             'item_id': row['item'].pk,
             'seq': i,
-            'name': row['item'].sale_item.name,
+            'name': row['item'].display_name,
             'sold_qty': float(row['item'].sale_quantity),
             'already_refunded': float(row['already_refunded']),
             'remaining': float(row['remaining']),
@@ -729,7 +744,7 @@ def refund_new(request, pk):
                     continue
                 if qty > row['remaining']:
                     error = _('Cannot refund more than %(qty)s of %(name)s.') % {
-                        'qty': row['remaining'], 'name': row['item'].sale_item.name}
+                        'qty': row['remaining'], 'name': row['item'].display_name}
                     break
                 to_refund.append((row['item'], qty))
             else:
@@ -814,7 +829,7 @@ class RefundDetailView(LoginRequiredMixin, StaffPermissionRequiredMixin, DetailV
         refund = self.object
         context['refund_items_data'] = [
             {
-                'product_name': item.original_item.sale_item.name,
+                'product_name': item.original_item.display_name,
                 'refund_quantity': float(item.refund_quantity),
                 'price_at_refund': float(item.price_at_refund),
                 'total_price_row': float(item.total_price_row or 0),

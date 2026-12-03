@@ -58,6 +58,13 @@ class Command(BaseCommand):
                 instructor = InstructorService.objects.filter(mist_price_list_id=item['mist_price_list_id']).first()
                 if not instructor:
                     raise CommandError(f"{item['name']}: not an instructor service in STORA. Run import_instructors first.")
+            # Optional "Add a trainer" at the register (AccessPackage.trainer_addon).
+            trainer_addon = None
+            if item.get('trainer_addon'):
+                trainer_addon = InstructorService.objects.filter(mist_price_list_id=item['trainer_addon']).first()
+                if not trainer_addon:
+                    raise CommandError(f"{item['name']}: trainer add-on {item['trainer_addon']} is not an "
+                                       f"instructor service in STORA. Run import_instructors first.")
             package = AccessPackage.objects.filter(mist_price_list_id=item['mist_price_list_id']).first()
             price = Decimal(str(item.get('price', '0')))
             product = package.product if package and package.product_id else None
@@ -82,6 +89,8 @@ class Command(BaseCommand):
                     'instructor_service': instructor,
                     'instructor_visits': item.get('instructor_visits', item.get('visits', 1) if kind == 'service' else 0),
                     'instructor_per_day': item.get('instructor_per_day', 0),
+                    'trainer_addon': trainer_addon, 'trainer_price': Decimal(str(item.get('trainer_price', '0'))),
+                    'trainer_visits': item.get('trainer_visits', 0),
                     'position': position, 'is_active': True,
                 })
         self.stdout.write(self.style.SUCCESS(f'{AccessPackage.objects.count()} card packages.'))

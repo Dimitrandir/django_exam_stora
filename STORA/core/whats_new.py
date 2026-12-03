@@ -24,6 +24,8 @@ WHATS_NEW = [
               'are working on stays as it is.'),
             _('Card check: "Extend" moves the end date of the card, "Renew" puts the same package for the next '
               'period into the cart, and "Staff entry" takes one visit off without the turnstile.'),
+            _('A card package can offer a trainer: tick "Add a trainer" in the card window and the line becomes '
+              '"MULTISPORT + trainer" with the trainer\'s price added. One line on the receipt.'),
             _('New product kind "Service" (a tick on the product form): no stock and no delivery price, like '
               'the pool cards. It can still use other products, the way a recipe does.'),
             _('Card check: a forgotten card can be found by the name. Type part of the name, in any order, and tap '

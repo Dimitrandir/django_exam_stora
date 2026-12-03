@@ -4683,6 +4683,41 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
     color: var(--brand-green-deep);
 }
 
+.card-line-trainer {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.2rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid #cfd6db;
+    border-radius: 14px;
+    font-size: 1.05rem;
+    color: #1f2a30;
+    background: #fff;
+    cursor: pointer;
+}
+
+.card-line-trainer[hidden] {
+    display: none;
+}
+
+.card-line-trainer input {
+    width: 1.3rem;
+    height: 1.3rem;
+    accent-color: var(--brand-green-deep);
+}
+
+.card-line-trainer:has(input:checked) {
+    border-color: var(--brand-green-deep);
+    background: #eaf5ef;
+}
+
+.card-line-trainer__price {
+    margin-left: auto;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
 .card-line-error {
     margin: 0.4rem 0 0;
     font-weight: 600;

@@ -324,7 +324,7 @@ def print_fiscal_receipt(sale):
     sale_items = _validate_items(sale)
     unic_sale_num = _next_unic_sale_num()
     items = [
-        {'name': i.sale_item.name, 'tax_letter': _tax_letter_for(i.sale_item),
+        {'name': i.display_name, 'tax_letter': _tax_letter_for(i.sale_item),
          'price': i.price_at_sale, 'qty': i.sale_quantity}
         for i in sale_items
     ]
@@ -431,7 +431,7 @@ def print_fiscal_refund(refund):
     refund_items = _validate_refund_items(refund)
     unic_sale_num = _next_unic_sale_num()
     items = [
-        {'name': i.original_item.sale_item.name, 'tax_letter': _tax_letter_for(i.original_item.sale_item),
+        {'name': i.original_item.display_name, 'tax_letter': _tax_letter_for(i.original_item.sale_item),
          'price': i.price_at_refund, 'qty': i.refund_quantity}
         for i in refund_items
     ]

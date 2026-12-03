@@ -834,6 +834,48 @@ class PosCardSaleTests(TestCase):
         self.assertContains(response, 'one card per line')
         self.assertFalse(SaleAttributes.objects.exists())
 
+    def with_trainer_addon(self):
+        self.single.trainer_addon = self.service.instructor_service
+        self.single.trainer_price = Decimal('10.00')
+        self.single.save()
+
+    def test_trainer_addon_is_one_line_with_the_price_and_the_right(self):
+        self.with_trainer_addon()
+        mist = WritableMist()
+        with patch('STORA.access.cards.MistClient', return_value=mist):
+            # The cashier's page posts the catalog price; the server adds the trainer.
+            response = self.post([(self.single.product, 1, {'code': '3300700279', 'trainer': True})])
+        self.assertRedirects(response, reverse('sale_add'))
+        sale = SaleAttributes.objects.get()
+        item, = sale.items.all()
+        self.assertEqual((sale.total_amount, item.price_at_sale), (Decimal('10.00'), Decimal('10.00')))
+        with translation.override('en'):
+            self.assertEqual(item.display_name, 'MULTISPORT + trainer')
+        card = CardSale.objects.get()
+        self.assertEqual((card.price, card.trainer_price, card.locked), (Decimal('10.00'), Decimal('10.00'), False))
+        rows = mist.written('SaleDocumentRows')
+        self.assertEqual([(r['PriceListID'], r['FinalPrice']) for r in rows], [(99236726, 0), (28116726, 1000)])
+        rfid, svc = mist.written('AccessTags')
+        self.assertEqual((svc['TagType'], svc['TagZone'], svc['VisitCount']), ('svc', 'SVC', 1))
+        # Not locked: the pass ends on the day it starts, not "yesterday".
+        self.assertEqual(timelog_to_datetime(rfid['ValidTo']).date(), timelog_to_datetime(rfid['ValidFrom']).date())
+
+    def test_trainer_tick_is_ignored_where_not_offered(self):
+        mist = WritableMist()
+        with patch('STORA.access.cards.MistClient', return_value=mist):
+            self.post([(self.single.product, 1, {'code': '3300700279', 'trainer': True})])
+        item = SaleAttributes.objects.get().items.get()
+        self.assertEqual((item.price_at_sale, item.line_name), (Decimal('0.00'), ''))
+        self.assertEqual(len(mist.written('AccessTags')), 1)
+
+    def test_products_data_offers_the_trainer(self):
+        self.with_trainer_addon()
+        response = self.client.get(reverse('sale_add'), HTTP_ACCEPT_LANGUAGE='en')
+        data = {p['name']: p['card'] for p in response.context['products_data']}
+        self.assertEqual((data['MULTISPORT']['trainer_price'], data['MULTISPORT']['trainer_name']),
+                         (10.0, 'MULTISPORT + trainer'))
+        self.assertIsNone(data['07 групови занимания']['trainer_price'])
+
     def test_products_data_marks_packages(self):
         response = self.client.get(reverse('sale_add'))
         data = {p['name']: p['card'] for p in response.context['products_data']}

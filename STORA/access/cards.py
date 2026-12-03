@@ -45,6 +45,14 @@ class CardLine:
     valid_from: date
     valid_to: date
     price: Decimal
+    # The trainer add-on was ticked (AccessPackage.trainer_addon); `price`
+    # then includes `trainer_price`.
+    trainer: bool = False
+    trainer_price: Decimal = Decimal('0')
+
+    @property
+    def pass_price(self):
+        return self.price - self.trainer_price
 
 
 def default_period(package, today):
@@ -74,7 +82,14 @@ def parse_card_line(raw, package, price, today):
         raise CardSaleError(_('%(package)s: the period ends before it starts.') % {'package': package.name})
     if valid_to < today:
         raise CardSaleError(_('%(package)s: the period is already over.') % {'package': package.name})
-    return CardLine(package, code, name, valid_from, valid_to, price)
+    trainer = bool(data.get('trainer')) and package.offers_trainer
+    return CardLine(package, code, name, valid_from, valid_to, price, trainer,
+                    package.trainer_price if trainer else Decimal('0'))
+
+
+def trainer_line_name(package):
+    """How the receipt names a pass sold with the trainer add-on."""
+    return f"{package.product.name if package.product_id else package.name} + {_('trainer')}"
 
 
 def _tl(d, end=False):
@@ -147,12 +162,17 @@ def write_pass(client, line, now):
     })
     doc_id = _write_document(client, _cents(line.price), now_tl)
     row_id = _write_row(client, doc_id, pkg.mist_price_list_id, line, pkg.visits, pkg.per_day,
-                        pkg.window_minutes, _cents(line.price))
+                        pkg.window_minutes, _cents(line.pass_price))
     svc = pkg.instructor_service
     svc_row_id = None
     if svc:
         svc_row_id = _write_row(client, doc_id, svc.mist_price_list_id, line, pkg.instructor_visits,
                                 pkg.instructor_per_day, 0, 0)
+    addon_visits = pkg.trainer_visits or pkg.visits
+    addon_row_id = None
+    if line.trainer:
+        addon_row_id = _write_row(client, doc_id, pkg.trainer_addon.mist_price_list_id, line, addon_visits,
+                                  0, 0, _cents(line.trainer_price))
 
     period = (_tl(line.valid_from), _tl(line.valid_to, end=True))
     if svc:
@@ -166,6 +186,11 @@ def write_pass(client, line, now):
     if svc:
         svc_tag_id = _write_tag(client, line, entity_id, svc_row_id, 'svc', SVC_ZONE, pkg.instructor_visits,
                                 pkg.instructor_per_day, 0, *period)
+    elif line.trainer:
+        # The add-on: an instructor right like a separately sold service,
+        # the pass stays open (MULTISPORT lets the card in on its own).
+        svc_tag_id = _write_tag(client, line, entity_id, addon_row_id, 'svc', SVC_ZONE, addon_visits, 0, 0,
+                                *period)
     return {'mist_entity_id': entity_id, 'mist_document_id': doc_id, 'mist_rfid_tag_id': rfid_id,
             'mist_svc_tag_id': svc_tag_id, 'locked': bool(svc)}
 
@@ -217,16 +242,21 @@ def sell_cards(lines, user, now, sale=None, client=None):
                               'Nothing was sold; the cart is still here.'))
     return [CardSale.objects.create(
         sold_by=user, card_code=line.code, holder_name=line.name, package=line.package,
-        package_name=line.package.name, sale=sale, price=line.price, valid_from=line.valid_from,
+        package_name=line.package.name, sale=sale, price=line.price, trainer_price=line.trainer_price,
+        valid_from=line.valid_from,
         valid_to=line.valid_to, visits=line.package.visits, **ids) for line, ids in written]
 
 
-def card_lines_from_formset(formset, post, prefix, today):
+def card_lines_from_formset(formset, post, prefix, today, add_trainer_price=True):
     """The card lines of a POS sale: every cart line whose product is a
     card package, with the card data the cart sent for it (items-N-card).
-    One card per line -- the cart adds each package as its own line."""
+    One card per line -- the cart adds each package as its own line.
+
+    A line with the trainer add-on gets its receipt name here, and -- when
+    `add_trainer_price` (the price was just reset to the catalog price for
+    someone who may not change prices) -- the add-on price on top."""
     package_by_product = {p.product_id: p for p in AccessPackage.objects.filter(
-        is_active=True, product__isnull=False).select_related('instructor_service')}
+        is_active=True, product__isnull=False).select_related('instructor_service', 'trainer_addon', 'product')}
     if not package_by_product:
         return []
     lines = []
@@ -239,7 +269,16 @@ def card_lines_from_formset(formset, post, prefix, today):
         if Decimal(data.get('sale_quantity') or 0) != 1:
             raise CardSaleError(_('%(package)s: one card per line -- add the package again for each card.')
                                 % {'package': package.name})
-        price = data.get('price_at_sale')
+        price = form.instance.price_at_sale
         price = product.sell_price if price is None else price
-        lines.append(parse_card_line(post.get(f'{prefix}-{index}-card'), package, price, today))
+        line = parse_card_line(post.get(f'{prefix}-{index}-card'), package, price, today)
+        if line.trainer:
+            if add_trainer_price:
+                line.price = price + line.trainer_price
+                form.instance.price_at_sale = line.price
+            elif line.price < line.trainer_price:
+                raise CardSaleError(_('%(package)s: the price is lower than the trainer add-on.')
+                                    % {'package': package.name})
+            form.instance.line_name = trainer_line_name(package)
+        lines.append(line)
     return lines

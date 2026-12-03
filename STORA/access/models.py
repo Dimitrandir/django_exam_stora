@@ -136,6 +136,19 @@ class AccessPackage(models.Model):
                                            related_name='packages', verbose_name=_('instructor service'))
     instructor_visits = models.PositiveIntegerField(_('instructor trainings'), default=0)
     instructor_per_day = models.PositiveIntegerField(_('instructor trainings per day'), default=0)
+    # A pass WITHOUT its own instructor (MULTISPORT) can offer one as an
+    # add-on: a "Add a trainer" tick in the cart's card window. Ticked, the
+    # line costs `trainer_price` more and the card gets this instructor
+    # right too (the pass itself is not locked, as for a separate
+    # instructor service). One receipt line: "<package> + trainer".
+    trainer_addon = models.ForeignKey(
+        InstructorService, on_delete=models.PROTECT, null=True, blank=True, related_name='addon_packages',
+        verbose_name=_('trainer add-on'),
+        help_text=_('Offer "Add a trainer" for this pass at the register (only for a pass without its own '
+                    'instructor).'))
+    trainer_price = models.DecimalField(_('trainer add-on price'), max_digits=9, decimal_places=2, default=0)
+    trainer_visits = models.PositiveIntegerField(_('trainer add-on trainings'), default=0,
+                                                 help_text=_('0 = as many as the visits of the pass'))
     position = models.PositiveIntegerField(_('position'), default=0)
     is_active = models.BooleanField(_('active'), default=True)
 
@@ -156,6 +169,10 @@ class AccessPackage(models.Model):
     def with_instructor(self):
         return self.instructor_service_id is not None
 
+    @property
+    def offers_trainer(self):
+        return self.kind == self.PASS and not self.with_instructor and self.trainer_addon_id is not None
+
 
 class CardSale(models.Model):
     """One package sold onto a card from the "New card" screen. MISTd gets
@@ -173,6 +190,8 @@ class CardSale(models.Model):
     sale = models.OneToOneField('sales.SaleAttributes', on_delete=models.PROTECT, null=True, blank=True,
                                 related_name='card_sale', verbose_name=_('sale'))
     price = models.DecimalField(_('price'), max_digits=9, decimal_places=2, default=0)
+    # The part of `price` paid for the trainer add-on (AccessPackage.trainer_addon).
+    trainer_price = models.DecimalField(_('trainer add-on price'), max_digits=9, decimal_places=2, default=0)
     valid_from = models.DateField(_('valid from'))
     valid_to = models.DateField(_('valid to'))
     visits = models.PositiveIntegerField(_('visits'))

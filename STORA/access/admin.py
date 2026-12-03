@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import CardChange, DeskReaderTap, InstructorCheck, InstructorService, Trainer
+from .models import AccessPackage, CardChange, DeskReaderTap, InstructorCheck, InstructorService, Trainer
 
 
 @admin.register(Trainer)
@@ -14,6 +14,15 @@ class TrainerAdmin(admin.ModelAdmin):
 class InstructorServiceAdmin(admin.ModelAdmin):
     list_display = ('name', 'mist_price_list_id')
     filter_horizontal = ('trainers',)
+
+
+@admin.register(AccessPackage)
+class AccessPackageAdmin(admin.ModelAdmin):
+    list_display = ('name', 'kind', 'product', 'visits', 'days', 'instructor_service', 'trainer_addon',
+                    'trainer_price', 'is_active')
+    list_filter = ('kind', 'is_active')
+    search_fields = ('name',)
+    autocomplete_fields = ('product',)
 
 
 @admin.register(InstructorCheck)

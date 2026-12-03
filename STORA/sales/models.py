@@ -99,6 +99,10 @@ class SaleItems(models.Model):
     total_price_row = models.DecimalField(blank=True, null= True, max_digits=9, decimal_places=2,
                                         verbose_name=_('Total price'),
                                         help_text=_('Total price of the current article'))
+    # What the receipt calls this line when it is not just the product's
+    # name -- a card pass sold with the trainer add-on ("MULTISPORT +
+    # trainer", see STORA.access.cards). Empty = the product's name.
+    line_name = models.CharField(max_length=120, blank=True, default='')
 
     class Meta:
         verbose_name = _('Sale Item')
@@ -106,6 +110,10 @@ class SaleItems(models.Model):
 
     def __str__(self):
         return f"{self.sale_item_id} {self.sale_item.name} {self.sale_quantity} {self.price_at_sale}"
+
+    @property
+    def display_name(self):
+        return self.line_name or self.sale_item.name
 
     def save(self, *args, **kwargs):
         with transaction.atomic():
