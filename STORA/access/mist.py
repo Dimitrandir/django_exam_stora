@@ -27,6 +27,12 @@ TIMELOG_EMPTY = 132875550720
 
 logger = logging.getLogger(__name__)
 
+# MISTd always runs on this same PC: never send its requests through a proxy.
+# On Windows urllib picks up the system (Internet Options) proxy by itself,
+# and a proxy cannot reach 127.0.0.1 of this PC -- every call then only
+# timed out, while the same URL in PowerShell answered at once.
+_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
 # A wristband/card code is a short hex string (e.g. 32005BBD23). Anything else
 # is refused before it gets anywhere near the `where=` SQL text of the API.
 TAG_CODE_RE = re.compile(r'^[0-9A-Fa-f]{4,24}$')
@@ -124,9 +130,9 @@ class MistClient:
     def _get(self, path, params=None):
         url = f'{self.base_url}/{path}'
         if params:
-            url += '?' + urllib.parse.urlencode(params)
+            url += '?' + urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
         try:
-            with urllib.request.urlopen(url, timeout=self.timeout) as response:
+            with _opener.open(url, timeout=self.timeout) as response:
                 body = response.read().decode('utf-8')
         except (urllib.error.URLError, OSError) as exc:
             raise MistError(f'MISTd is not reachable at {url} -- {_http_detail(exc)}') from exc
@@ -148,7 +154,7 @@ class MistClient:
         request = urllib.request.Request(f'{self.base_url}/{path}', data=data, method=method,
                                          headers={'Content-Type': 'application/json; charset=utf-8'})
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with _opener.open(request, timeout=self.timeout) as response:
                 status = response.status
         except (urllib.error.URLError, OSError) as exc:
             raise MistError(f'MISTd refused {method} {path} -- {_http_detail(exc)}') from exc
