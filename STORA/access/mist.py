@@ -11,6 +11,7 @@ live turnstiles on 2026-12-02/03: a new row is POSTed with its own ID taken
 from GetNextKey, a change is a PUT of only the changed fields.
 """
 import json
+import logging
 import re
 import urllib.error
 import urllib.parse
@@ -24,13 +25,31 @@ from django.conf import settings
 # This is the value MISTd itself uses for "no date".
 TIMELOG_EMPTY = 132875550720
 
+logger = logging.getLogger(__name__)
+
 # A wristband/card code is a short hex string (e.g. 32005BBD23). Anything else
 # is refused before it gets anywhere near the `where=` SQL text of the API.
 TAG_CODE_RE = re.compile(r'^[0-9A-Fa-f]{4,24}$')
 
 
 class MistError(Exception):
-    """MISTd could not be reached or gave an answer we could not read."""
+    """MISTd could not be reached or gave an answer we could not read.
+    The screens only say "MISTd is not answering"; the real reason goes to
+    the server's log (the runserver / service console)."""
+
+    def __init__(self, message):
+        super().__init__(message)
+        logger.warning('MISTd: %s', message)
+
+
+def _http_detail(exc):
+    """What MISTd said with an HTTP error (mORMot puts the reason in the body)."""
+    if isinstance(exc, urllib.error.HTTPError):
+        try:
+            return f'HTTP {exc.code} {exc.read().decode("utf-8", "replace")[:300]}'
+        except OSError:
+            return f'HTTP {exc.code}'
+    return str(exc)
 
 
 def timelog_to_datetime(value):
@@ -110,7 +129,7 @@ class MistClient:
             with urllib.request.urlopen(url, timeout=self.timeout) as response:
                 body = response.read().decode('utf-8')
         except (urllib.error.URLError, OSError) as exc:
-            raise MistError(f'MISTd is not reachable at {self.base_url} -- {exc}') from exc
+            raise MistError(f'MISTd is not reachable at {url} -- {_http_detail(exc)}') from exc
         if not body.strip():
             return None
         try:
@@ -132,7 +151,7 @@ class MistClient:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 status = response.status
         except (urllib.error.URLError, OSError) as exc:
-            raise MistError(f'MISTd refused {method} {path} -- {exc}') from exc
+            raise MistError(f'MISTd refused {method} {path} -- {_http_detail(exc)}') from exc
         if status >= 300:
             raise MistError(f'MISTd answered {status} to {method} {path}.')
 
