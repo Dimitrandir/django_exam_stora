@@ -20,11 +20,12 @@ import socket
 from datetime import datetime, time
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .mist import MistClient, TAG_CODE_RE, datetime_to_timelog, parse_more, timelog_to_datetime
-from .models import DeskReaderState, DeskReaderTap, InstructorCheck, InstructorService
+from .models import CardSale, DeskReaderState, DeskReaderTap, InstructorCheck, InstructorService
 
 RIGHTS_LIMIT = 60
 HISTORY_LIMIT = 300
@@ -41,6 +42,7 @@ STATUS_LABELS = {
     'expired': _('Expired'),
     'used_up': _('Used up'),
     'cancelled': _('Cancelled'),
+    'refunded': _('Refunded (storno)'),
     'locked': _('Waiting for an instructor'),
 }
 
@@ -207,6 +209,7 @@ def card_overview(code, now, client=None):
         return price_list.get(_int(row.get('PriceListID'))) if row else None
 
     svc_tags = [t for t in tags if t.get('TagType') == 'svc']
+    refunded_tags = refunded_tag_ids([t.get('ID') for t in tags])
     rights = []
     for tag in tags:
         entity = entities.get(_int(tag.get('PassingEntity')))
@@ -215,6 +218,8 @@ def card_overview(code, now, client=None):
         if status in ('expired', 'not_yet') and is_locked_pass(tag, svc_tags, now) and not (
                 entity and _int(entity.get('EntInvalid'))):
             status = 'locked'
+        if _int(tag.get('ID')) in refunded_tags:
+            status = 'refunded'
         per_day, left_today = daily_left(tag, now)
         rights.append({
             'id': _int(tag.get('ID')),
@@ -317,6 +322,18 @@ def card_overview(code, now, client=None):
         'verdict': verdict,
         'has_active': verdict == 'ok',
     }
+
+
+def refunded_tag_ids(tag_ids):
+    """The MISTd rights (AccessTags ids) STORA switched off by a storno."""
+    ids = [i for i in (_int(t) for t in tag_ids) if i]
+    if not ids:
+        return set()
+    found = set()
+    for rfid, svc in CardSale.objects.filter(refunded_at__isnull=False).filter(
+            Q(mist_rfid_tag_id__in=ids) | Q(mist_svc_tag_id__in=ids)).values_list('mist_rfid_tag_id', 'mist_svc_tag_id'):
+        found.update(x for x in (rfid, svc) if x)
+    return found
 
 
 def card_holders(seen, current_name):

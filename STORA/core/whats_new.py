@@ -20,6 +20,8 @@ WHATS_NEW = [
     {
         'date': date(2026, 12, 4),
         'points': [
+            _('Storno of a pool card: refund the card line of the receipt as usual and the card is switched off '
+              'on the turnstile at once. Card check shows it as "Refunded".'),
             _('Card check: the rights and the history show the holder of the card for every line, so a card that '
               'was lost and sold again shows who had it before.'),
             _('Card check has a new look: one box at the top says if the card can go in, whose it is, what pass '

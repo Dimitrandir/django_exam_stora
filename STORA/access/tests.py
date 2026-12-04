@@ -684,7 +684,7 @@ from datetime import date  # noqa: E402
 from decimal import Decimal  # noqa: E402
 
 from STORA.products.models import Product  # noqa: E402
-from STORA.sales.models import SaleAttributes  # noqa: E402
+from STORA.sales.models import RefundAttributes, SaleAttributes  # noqa: E402
 
 from .cards import CardLine, CardSaleError, parse_card_line, sell_cards  # noqa: E402
 from .models import AccessPackage, CardSale  # noqa: E402
@@ -925,6 +925,84 @@ class PosCardSaleTests(TestCase):
         self.assertEqual(data['07 групови занимания']['needs_name'], True)
         self.assertEqual(data['07 групови занимания']['days'], 35)
         self.assertIsNone(data['Вода'])
+
+
+class CardStornoTests(TestCase):
+    """Storno of a card line: money back through the normal refund, and the
+    card switched off in MISTd in the same go (or nothing at all)."""
+    NOW = datetime(2026, 12, 4, 10, 0)
+
+    def setUp(self):
+        self.group, self.single, self.service = make_packages()
+        self.cashier = User.objects.create_user(username='storno', password='pass12345', role=User.CASHIER)
+        self.client.force_login(self.cashier)
+        self.water = Product.objects.create(internal_code='P0000098', name='Вода', sell_price=Decimal('0.75'))
+        self.mist = WritableMist()
+        self.enterContext(patch('STORA.access.cards.MistClient', return_value=self.mist))
+        self.enterContext(patch('STORA.sales.views.reception_now', return_value=self.NOW))
+        # Two cards and a water on one receipt.
+        PosCardSaleTests.post(self, [(self.group.product, 1, {'code': '32005B52FD', 'name': 'Ива'}),
+                                     (self.single.product, 1, {'code': '3300700279', 'name': 'Петър'}),
+                                     (self.water, 1, None)])
+        self.sale = SaleAttributes.objects.get()
+
+    def refund(self, *items):
+        data = {'reason': 'OPERATOR_ERROR'}
+        data.update({f'refund_qty_{item.pk}': '1' for item in items})
+        return self.client.post(reverse('refund_new', args=[self.sale.pk]), data, HTTP_ACCEPT_LANGUAGE='en')
+
+    def tag(self, tag_id):
+        return next(t for t in self.mist.tables['AccessTags'] if t['ID'] == tag_id)
+
+    def test_two_cards_on_one_receipt_each_with_its_line(self):
+        ive, peter = CardSale.objects.order_by('card_code')
+        self.assertEqual((ive.sale, peter.sale), (self.sale, self.sale))
+        self.assertNotEqual(ive.sale_item_id, peter.sale_item_id)
+        self.assertEqual(ive.sale_item.sale_item, self.group.product)
+
+    def test_storno_switches_the_card_off(self):
+        ive = CardSale.objects.get(card_code='32005B52FD')
+        peter = CardSale.objects.get(card_code='3300700279')
+        response = self.refund(ive.sale_item)
+        refund = RefundAttributes.objects.get()
+        self.assertRedirects(response, reverse('refund_details', args=[refund.pk]), fetch_redirect_response=False)
+        ive.refresh_from_db()
+        self.assertEqual(ive.refund, refund)
+        self.assertIsNotNone(ive.refunded_at)
+        yesterday_end = datetime(2026, 12, 3, 23, 59, 59)
+        for tag_id in (ive.mist_rfid_tag_id, ive.mist_svc_tag_id):
+            self.assertEqual(timelog_to_datetime(self.tag(tag_id)['ValidTo']), yesterday_end)
+        entity = next(e for e in self.mist.tables['PassingEntities'] if e['ID'] == ive.mist_entity_id)
+        self.assertEqual(entity['EntInvalid'], 1)
+        # The other card on the same receipt is not touched.
+        self.assertGreater(timelog_to_datetime(self.tag(peter.mist_rfid_tag_id)['ValidTo']), self.NOW)
+        self.assertIsNone(CardSale.objects.get(pk=peter.pk).refunded_at)
+        # Card check shows it as refunded, with nothing to check in.
+        with translation.override('en'):
+            o = card_overview('32005B52FD', self.NOW, client=self.mist)
+        self.assertEqual({r['status'] for r in o['rights']}, {'refunded'})
+        self.assertEqual((o['verdict'], o['coached']), ('no', []))
+        self.assertIsNone(card_actions(o, self.NOW.date()))
+
+    def test_refund_of_the_water_only_leaves_the_cards(self):
+        water_line = self.sale.items.get(sale_item=self.water)
+        self.refund(water_line)
+        self.assertFalse(CardSale.objects.filter(refunded_at__isnull=False).exists())
+        self.assertEqual([w for w in self.mist.writes if w[0] == 'PUT'], [])
+
+    def test_mist_down_refunds_nothing(self):
+        self.mist.running = False
+        line = CardSale.objects.get(card_code='32005B52FD').sale_item
+        response = self.refund(line)
+        self.assertContains(response, 'Nothing was refunded')
+        self.assertFalse(RefundAttributes.objects.exists())
+        self.assertFalse(CardSale.objects.filter(refunded_at__isnull=False).exists())
+
+    def test_refund_screen_names_the_cards(self):
+        response = self.client.get(reverse('refund_new', args=[self.sale.pk]), HTTP_ACCEPT_LANGUAGE='en')
+        self.assertContains(response, 'switches the card off')
+        codes = {row['card'] for row in response.context['lines_data']}
+        self.assertEqual(codes, {'32005B52FD', '3300700279', ''})
 
 
 class CardBriefTests(TestCase):

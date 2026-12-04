@@ -21,8 +21,9 @@ import json
 import logging
 
 from STORA.accounts.models import Employee
-from STORA.access.cards import CardSaleError, card_lines_from_formset, sell_cards, trainer_line_name
-from STORA.access.models import AccessPackage
+from STORA.access.cards import (CardSaleError, cancel_card_sales, card_lines_from_formset, card_sales_of_items,
+                                sell_cards, trainer_line_name)
+from STORA.access.models import AccessPackage, CardSale
 from STORA.access.views import reception_now
 from STORA.core.mixins import StaffPermissionRequiredMixin
 from STORA.core.session_service import extract_formset_state
@@ -710,11 +711,16 @@ def refund_new(request, pk):
     # position, so clicking any other column header to sort would make the
     # "#" values shuffle too, same trap already fixed for the Deliveries
     # grid and the POS cart (see their own 'seq' comments).
+    # Pool cards sold on these lines: a storno also switches the card off.
+    cards_by_item = {}
+    for card in CardSale.objects.filter(sale_item__sale=sale).order_by('pk'):
+        cards_by_item.setdefault(card.sale_item_id, card)
     lines_data = [
         {
             'item_id': row['item'].pk,
             'seq': i,
             'name': row['item'].display_name,
+            'card': cards_by_item[row['item'].pk].card_code if row['item'].pk in cards_by_item else '',
             'sold_qty': float(row['item'].sale_quantity),
             'already_refunded': float(row['already_refunded']),
             'remaining': float(row['remaining']),
@@ -762,6 +768,14 @@ def refund_new(request, pk):
                             refund=refund, original_item=item, refund_quantity=qty,
                             price_at_refund=item.price_at_sale,
                         )
+                    # A pool card on a refunded line is switched off in
+                    # MISTd too, still inside the transaction: if MISTd does
+                    # not answer, nothing is refunded (no money back while
+                    # the card would still open the turnstile).
+                    cancelled = cancel_card_sales(card_sales_of_items(item for item, _qty in to_refund),
+                                                  refund, reception_now())
+            except CardSaleError as exc:
+                error = str(exc)
             except Exception:
                 logger.exception('Unexpected error saving refund for sale #%s', pk)
                 messages.error(request, _(
@@ -778,6 +792,11 @@ def refund_new(request, pk):
                 # same as a CARD original sale.
                 if settings.FISCAL_ENABLED and sale.payment_method == SaleAttributes.CASH:
                     fiscal.attempt_print_refund(refund)
+                if cancelled:
+                    messages.success(request, ngettext(
+                        'Card switched off in the turnstile program: %(codes)s.',
+                        'Cards switched off in the turnstile program: %(codes)s.', len(cancelled),
+                    ) % {'codes': ', '.join(card.card_code for card in cancelled)})
 
                 return redirect('refund_details', pk=refund.pk)
 
@@ -795,7 +814,7 @@ def refund_new(request, pk):
                     pass
 
     return render(request, 'sales/refund_new.html', {
-        'sale': sale, 'lines': lines, 'lines_data': lines_data,
+        'sale': sale, 'lines': lines, 'lines_data': lines_data, 'has_cards': bool(cards_by_item),
         'reason_choices': RefundAttributes.REASON_CHOICES, 'error': error,
         'selected_reason': request.POST.get('reason') if request.method == 'POST' else None,
     })

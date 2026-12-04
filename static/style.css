@@ -4553,7 +4553,8 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
 
 .card-right-status--expired,
 .card-right-status--used_up,
-.card-right-status--cancelled {
+.card-right-status--cancelled,
+.card-right-status--refunded {
     color: #7a828a;
 }
 
@@ -5092,4 +5093,13 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
     padding: 0.4rem 0.7rem;
     border: 1px solid #c9d2dc;
     border-radius: 10px;
+}
+
+/* Refund screen: a sale with pool cards says what the storno does to them. */
+.refund-card-note {
+    padding: 0.7rem 1rem;
+    border-radius: 14px;
+    background: #fff4e5;
+    color: #8a4b08;
+    max-width: 80ch;
 }

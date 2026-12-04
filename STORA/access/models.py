@@ -187,8 +187,12 @@ class CardSale(models.Model):
     package = models.ForeignKey(AccessPackage, on_delete=models.PROTECT, related_name='sales',
                                 verbose_name=_('package'))
     package_name = models.CharField(_('package name'), max_length=90)
-    sale = models.OneToOneField('sales.SaleAttributes', on_delete=models.PROTECT, null=True, blank=True,
-                                related_name='card_sale', verbose_name=_('sale'))
+    # One sale can carry several cards (one cart line each), so a ForeignKey;
+    # `sale_item` is the very cart line, which is what a storno refunds.
+    sale = models.ForeignKey('sales.SaleAttributes', on_delete=models.PROTECT, null=True, blank=True,
+                             related_name='card_sales', verbose_name=_('sale'))
+    sale_item = models.ForeignKey('sales.SaleItems', on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='card_sales', verbose_name=_('sale line'))
     price = models.DecimalField(_('price'), max_digits=9, decimal_places=2, default=0)
     # The part of `price` paid for the trainer add-on (AccessPackage.trainer_addon).
     trainer_price = models.DecimalField(_('trainer add-on price'), max_digits=9, decimal_places=2, default=0)
@@ -200,6 +204,10 @@ class CardSale(models.Model):
     mist_document_id = models.BigIntegerField(_('MISTd sale id'))
     mist_rfid_tag_id = models.BigIntegerField(_('MISTd pass id'), null=True, blank=True)
     mist_svc_tag_id = models.BigIntegerField(_('MISTd instructor right id'), null=True, blank=True)
+    # Storno: the card's rights were switched off in MISTd (cards.cancel_card_sales).
+    refund = models.ForeignKey('sales.RefundAttributes', on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='card_sales', verbose_name=_('storno'))
+    refunded_at = models.DateTimeField(_('storno time'), null=True, blank=True)
 
     class Meta:
         ordering = ['-created_at']

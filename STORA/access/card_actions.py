@@ -24,7 +24,7 @@ from django.utils.translation import gettext as _
 
 from .mist import MistClient, datetime_to_timelog, timelog_to_datetime
 from .models import AccessPackage, CardChange, CardSale
-from .services import CheckRefused, _int, daily_left, is_locked_pass, tag_status
+from .services import CheckRefused, _int, daily_left, is_locked_pass, refunded_tag_ids, tag_status
 
 LIVE = ('active', 'locked', 'not_yet')
 
@@ -49,7 +49,9 @@ def card_actions(overview, today):
     """What the action buttons on the Card check screen offer for this card,
     or None when the card has no pass at all."""
     pass_, own = current_rights(overview['rights'])
-    if not pass_:
+    # Nothing to do with a pass that was refunded or cancelled: a new card
+    # is a new sale.
+    if not pass_ or pass_['status'] in ('refunded', 'cancelled'):
         return None
     ends = max([r['ends'] for r in own if r['ends']], default=None)
     end_day = ends.date() if ends else None
@@ -115,6 +117,9 @@ def extend_card(code, entity_id, new_to, user, now, client=None):
     tags = [t for t in client.query('AccessTags', f"TagCode='{code}' AND PassingEntity={entity_id}")
             if (t.get('TagCode') or '').upper() == code and _int(t.get('PassingEntity')) == entity_id
             and t.get('TagType') in ('rfid', 'svc')] if entity_id else []
+    # A right refunded (storno) stays off: extending must not bring it back.
+    refunded = refunded_tag_ids([t.get('ID') for t in tags])
+    tags = [t for t in tags if _int(t.get('ID')) not in refunded]
     if not tags:
         raise CheckRefused(_('This pass is not on card %(code)s.') % {'code': code})
     entity = client.get('PassingEntities', entity_id)

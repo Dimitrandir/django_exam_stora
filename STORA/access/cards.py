@@ -24,9 +24,10 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from .mist import TAG_CODE_RE, MistClient, MistError, datetime_to_timelog
+from .mist import TAG_CODE_RE, MistClient, MistError, datetime_to_timelog, timelog_to_datetime
 from .models import AccessPackage, CardSale
 
 SVC_ZONE = 'SVC'
@@ -49,6 +50,9 @@ class CardLine:
     # then includes `trainer_price`.
     trainer: bool = False
     trainer_price: Decimal = Decimal('0')
+    # The cart line (SaleItems) this card is sold on; saved by the time
+    # sell_cards runs, so the CardSale can point at it (storno is per line).
+    item: object = None
 
     @property
     def pass_price(self):
@@ -242,7 +246,8 @@ def sell_cards(lines, user, now, sale=None, client=None):
                               'Nothing was sold; the cart is still here.'))
     return [CardSale.objects.create(
         sold_by=user, card_code=line.code, holder_name=line.name, package=line.package,
-        package_name=line.package.name, sale=sale, price=line.price, trainer_price=line.trainer_price,
+        package_name=line.package.name, sale=sale, sale_item=line.item if getattr(line.item, 'pk', None) else None,
+        price=line.price, trainer_price=line.trainer_price,
         valid_from=line.valid_from,
         valid_to=line.valid_to, visits=line.package.visits, **ids) for line, ids in written]
 
@@ -280,5 +285,61 @@ def card_lines_from_formset(formset, post, prefix, today, add_trainer_price=True
                 raise CardSaleError(_('%(package)s: the price is lower than the trainer add-on.')
                                     % {'package': package.name})
             form.instance.line_name = trainer_line_name(package)
+        line.item = form.instance
         lines.append(line)
     return lines
+
+
+def card_sales_of_items(items):
+    """The CardSales sold on these cart lines (SaleItems)."""
+    items = list(items)
+    if not items:
+        return []
+    return list(CardSale.objects.filter(sale_item__in=items, refunded_at__isnull=True)
+                .select_related('package'))
+
+
+def cancel_card_sales(card_sales, refund, now, client=None):
+    """Storno of cards: switches their rights off in MISTd so the turnstile
+    no longer lets them in, and marks the CardSales. Called inside the
+    refund's transaction -- if MISTd does not answer, CardSaleError undoes
+    the whole storno (no money back without the card switched off).
+
+    A right is switched off the same way STORA locks a coached pass, which
+    the live turnstile proved to obey: its end date (and its sale line's)
+    becomes yesterday 23:59:59. Visits are kept as they were, so the
+    history still says how much was used. A pass also gets its card
+    (PassingEntities) marked invalid -- that entity belongs to this sale
+    alone; an instructor service sold onto someone's pass leaves the pass
+    and its card alone."""
+    if not card_sales:
+        return []
+    client = client or MistClient()
+    end = datetime.combine(now.date() - timedelta(days=1), time(23, 59, 59))
+    end_tl = datetime_to_timelog(end)
+    try:
+        if not client.is_running():
+            raise MistError('down')
+        for card in card_sales:
+            for tag_id in (card.mist_rfid_tag_id, card.mist_svc_tag_id):
+                if not tag_id:
+                    continue
+                tag = client.get('AccessTags', tag_id)
+                if not tag:
+                    continue
+                if timelog_to_datetime(tag.get('ValidTo')) is None or timelog_to_datetime(tag.get('ValidTo')) > end:
+                    client.update('AccessTags', tag_id, {'ValidTo': end_tl})
+                row = client.get('SaleDocumentRows', tag.get('PriceListID')) if tag.get('PriceListID') else None
+                if row and (timelog_to_datetime(row.get('ValidTo')) or end) >= end:
+                    client.update('SaleDocumentRows', row['ID'], {'ValidTo': end_tl})
+            if card.package.kind == AccessPackage.PASS and card.mist_entity_id:
+                client.update('PassingEntities', card.mist_entity_id, {'EntInvalid': 1})
+    except MistError:
+        raise CardSaleError(_('The turnstile program (MISTd) is not answering, so the card could not be '
+                              'switched off. Nothing was refunded; try again when it runs.'))
+    stamp = timezone.now()
+    for card in card_sales:
+        card.refund = refund
+        card.refunded_at = stamp
+        card.save(update_fields=['refund', 'refunded_at'])
+    return card_sales
