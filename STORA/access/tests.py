@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import translation
 
@@ -167,6 +167,17 @@ class ClientTests(SimpleTestCase):
         with self.assertRaises(MistError):
             client.query('AccessTags', "TagCode='ABC123'")
         self.assertFalse(client.is_running())
+
+    @override_settings(MIST_SITE_ID=6726)
+    def test_next_key_accepts_every_answer_shape(self):
+        client = MistClient(base_url='http://127.0.0.1:9/client')
+        for answer in ({'result': [1342001]}, {'result': 1342001}, [1342001], 1342001,
+                       {'result': ['1342001']}, {'result': [13420016726]}):
+            with patch.object(MistClient, '_get', return_value=answer):
+                self.assertEqual(client.next_key(), 13420016726, answer)
+        for answer in (None, {}, {'result': []}, {'result': 'x'}):
+            with patch.object(MistClient, '_get', return_value=answer), self.assertRaises(MistError):
+                client.next_key()
 
 
 class CardOverviewTests(TestCase):

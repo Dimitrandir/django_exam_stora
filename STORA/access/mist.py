@@ -164,13 +164,18 @@ class MistClient:
         return rows[0] if rows else None
 
     def next_key(self):
-        """A new row ID from MISTd's own key generator. GetNextKey answers
-        {"result": [n]}; a full ID ends in the site number (e.g. ...6726)."""
+        """A new row ID from MISTd's own key generator. A full ID ends in the
+        site number (e.g. ...6726). The answer has been seen as
+        {"result": [n]}, but mORMot may also send {"result": n}, [n] or a bare
+        n (PowerShell's @(...)[0] hides the difference), so all are accepted."""
         data = self._get('GetNextKey')
+        value = data.get('result') if isinstance(data, dict) else data
+        while isinstance(value, (list, tuple)) and value:
+            value = value[0]
         try:
-            value = int((data or {}).get('result', [None])[0])
-        except (TypeError, ValueError, IndexError, AttributeError) as exc:
-            raise MistError('MISTd gave no new key.') from exc
+            value = int(value)
+        except (TypeError, ValueError) as exc:
+            raise MistError(f'MISTd gave no new key (answer: {json.dumps(data)[:200]}).') from exc
         site = int(settings.MIST_SITE_ID)
         return value if value % 10000 == site else value * 10000 + site
 
