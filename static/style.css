@@ -4359,60 +4359,186 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
     max-width: 60ch;
 }
 
-.card-check-summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: stretch;
+/* The card at the top: verdict on the left, who and what in the middle,
+   the numbers that matter on the right. Readable from a step away. */
+.card-hero {
+    display: grid;
+    grid-template-columns: minmax(200px, 240px) 1fr auto;
     border-radius: 20px;
     overflow: hidden;
-    margin-bottom: 1.25rem;
+    margin-bottom: 1rem;
     background: #fff;
-    box-shadow: 0 2px 10px rgba(30, 60, 90, 0.08);
+    box-shadow: 0 4px 18px rgba(43, 111, 209, 0.10);
 }
 
-.card-check-summary__verdict {
+.card-hero__verdict {
     display: flex;
-    align-items: center;
-    padding: 1rem 1.5rem;
-    font-size: 1.35rem;
-    font-weight: 700;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 1rem 1.4rem;
     color: #fff;
-}
-
-.card-check-summary--ok .card-check-summary__verdict {
-    background: linear-gradient(135deg, var(--brand-green-light), var(--brand-green-deep));
-}
-
-.card-check-summary--no .card-check-summary__verdict {
     background: #b02a37;
 }
 
-.card-check-summary__who {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.4rem 1.25rem;
-    padding: 1rem 1.5rem;
+.card-hero--ok .card-hero__verdict {
+    background: linear-gradient(135deg, var(--brand-green-light), var(--brand-green-deep));
 }
 
-.card-check-summary__code {
-    font-size: 1.35rem;
+.card-hero--waiting .card-hero__verdict {
+    background: linear-gradient(135deg, #e9a23b, #b7791f);
+}
+
+.card-hero__verdict-main {
+    font-size: 1.4rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.card-hero__verdict-sub {
+    font-size: 0.9rem;
+    opacity: 0.92;
+}
+
+.card-hero__who {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 1rem 1.5rem;
+    min-width: 0;
+}
+
+.card-hero__name {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #1f2a37;
+}
+
+.card-hero__cancelled {
+    font-size: 0.9rem;
+    color: #b02a37;
+    font-weight: 700;
+}
+
+.card-hero__meta {
+    color: #5b6675;
+    font-size: 0.9rem;
+}
+
+.card-hero__code {
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--brand-blue-deep);
 }
 
-.card-check-summary__name {
-    font-size: 1.15rem;
+.card-hero__service {
+    margin-top: 0.5rem;
+    font-size: 1.05rem;
     font-weight: 600;
 }
 
-.card-check-summary__issued {
-    color: #5b6670;
+.card-hero__period {
+    font-weight: 500;
+    color: #5b6675;
 }
 
-.card-check-summary__cancelled {
-    color: #b02a37;
+.card-hero__numbers {
+    display: flex;
+    gap: 0.8rem;
+    align-items: center;
+    padding: 1rem 1.4rem;
+}
+
+.card-hero__number {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 120px;
+    padding: 0.6rem 1rem;
+    border-radius: 16px;
+    background: #f2f6fb;
+}
+
+.card-hero__value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #1f2a37;
+}
+
+.card-hero__value small {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #5b6675;
+}
+
+.card-hero__caption {
+    font-size: 0.8rem;
+    color: #5b6675;
+}
+
+@media (max-width: 900px) {
+    .card-hero { grid-template-columns: 1fr; }
+    .card-hero__numbers { padding-top: 0; flex-wrap: wrap; }
+}
+
+/* Tabs over the tables: Rights / History / Holders. */
+.card-tabs {
+    display: flex;
+    gap: 0.3rem;
+    margin-top: 1.25rem;
+    border-bottom: 2px solid #e3e8ef;
+}
+
+.card-tab {
+    padding: 0.6rem 1.2rem;
+    border: 2px solid transparent;
+    border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    background: transparent;
+    color: #5b6675;
+    font-weight: 600;
+    margin-bottom: -2px;
+}
+
+.card-tab.is-active {
+    background: #fff;
+    color: var(--brand-blue-deep);
+    border-color: #e3e8ef;
+    border-bottom: 2px solid #fff;
+}
+
+.card-tab__count {
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    background: #eef3f9;
+    color: #5b6675;
+    font-size: 0.75rem;
+}
+
+.card-check .card-tab-panel {
+    margin-top: 0;
+    border-top-left-radius: 0;
+}
+
+.card-tab-more {
+    margin: -0.6rem 0 1rem;
+    padding: 0.2rem 0;
+    border: none;
+    background: none;
+    color: var(--brand-blue-deep);
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.card-holder-now {
+    margin-left: 0.5rem;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    background: rgba(77, 217, 245, 0.25);
+    color: var(--brand-blue-deep);
+    font-size: 0.75rem;
     font-weight: 700;
 }
 
@@ -4444,10 +4570,6 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
 .card-event--check {
     color: var(--brand-blue-deep);
     font-weight: 600;
-}
-
-.card-check-summary--waiting .card-check-summary__verdict {
-    background: #b45309;
 }
 
 .card-tap-status {
@@ -4511,7 +4633,7 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
 .coach-panel {
     border-radius: 20px;
     background: #fff;
-    border-left: 6px solid var(--brand-blue-deep);
+    border: 2px solid #e9a23b;
     box-shadow: 0 2px 10px rgba(30, 60, 90, 0.08);
     padding: 1rem 1.5rem 1.25rem;
     margin-bottom: 1.25rem;
@@ -4851,9 +4973,45 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
     gap: 0.5rem;
 }
 
-.card-actions__what {
+/* One row of equal buttons: the usual jobs big, staff entry small at the
+   end (rare, and it takes a visit off). Explicit colours: the global
+   `button { color: white }` rule would leak in otherwise. */
+.card-action-btn {
+    min-height: 48px;
+    padding: 0 1.6rem;
+    border-radius: 999px;
+    border: 2px solid var(--brand-blue-deep);
+    background: #fff;
+    color: var(--brand-blue-deep);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.card-action-btn--main {
+    background: var(--brand-blue-deep);
+    color: #fff;
+}
+
+.card-action-btn.is-active {
+    background: #eef3f9;
+}
+
+.card-action-btn--quiet {
+    min-height: 38px;
+    padding: 0 1rem;
+    border: 1px solid #cfd6df;
+    color: #5b6675;
+    font-size: 0.875rem;
     font-weight: 600;
-    margin-right: 0.5rem;
+}
+
+.card-action-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.card-actions__side {
+    margin-left: auto !important;
 }
 
 .card-actions__inline {
@@ -4862,8 +5020,10 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
 }
 
 .card-actions__note {
+    margin: 0.4rem 0 0;
     font-size: 0.875rem;
     color: #8a4b08;
+    text-align: right;
 }
 
 .card-extend {

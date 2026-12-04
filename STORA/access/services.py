@@ -241,6 +241,7 @@ def card_overview(code, now, client=None):
         })
 
     history = []
+    seen = []   # (holder, when, service, entered) for the holders list
     for log in logs:
         described = describe_event(log)
         if described is None:
@@ -248,6 +249,10 @@ def card_overview(code, now, client=None):
         label, detail = described
         service = service_of(log.get('Destination')) or {}
         when = timelog_to_datetime(log.get('EventTime'))
+        holder = holder_of(log.get('PassingEntity') or tag_entity.get(_int(log.get('Destination'))))
+        if when:
+            seen.append((holder, when, service.get('SvcName') or '',
+                         log.get('EventWhat') == 'pass' and not _int(log.get('PassingDir'))))
         history.append({
             'id': _int(log.get('ID')),
             'date': _fmt(when, with_time=False),
@@ -258,15 +263,18 @@ def card_overview(code, now, client=None):
             'service': service.get('SvcName') or '',
             # The event's own holder; older events without one: the owner of
             # the right the event used.
-            'holder': holder_of(log.get('PassingEntity') or tag_entity.get(_int(log.get('Destination')))),
+            'holder': holder,
             'place': place_label(log.get('NodeName')),
         })
 
     card = None
     # The card = the newest 'card' entity on the wristband (one-off 'visit'
-    # entities are made for every single ticket/Multisport entry).
+    # entities are made for every single ticket/Multisport entry), and the
+    # holder of a right that still runs before anyone older.
+    live_first = [t for t, r in zip(tags, rights) if r['status'] in ('active', 'locked', 'not_yet')]
+    live_first += [t for t in tags if t not in live_first]
     for kind in ('card', None):
-        for tag in tags:
+        for tag in live_first:
             entity = entities.get(_int(tag.get('PassingEntity')))
             if entity and (kind is None or entity.get('EntType') == kind):
                 card = {
@@ -285,6 +293,12 @@ def card_overview(code, now, client=None):
         if r['status'] == 'locked' and r['ends']:
             r['valid_to'] = _fmt(r['ends'], with_time=False)
 
+    for tag, r in zip(tags, rights):
+        entity = entities.get(_int(tag.get('PassingEntity'))) or {}
+        when = timelog_to_datetime(entity.get('EntDate')) or timelog_to_datetime(tag.get('ValidFrom'))
+        if when:
+            seen.append((r['holder'], when, r['service'], False))
+
     entry_rights = [r for r in rights if r['kind'] != 'svc']
     coached = coached_rights(rights, now)
     if any(r['status'] == 'active' for r in entry_rights):
@@ -298,10 +312,36 @@ def card_overview(code, now, client=None):
         'card': card,
         'rights': rights,
         'history': history,
+        'holders': card_holders(seen, (card or {}).get('name')),
         'coached': coached,
         'verdict': verdict,
         'has_active': verdict == 'ok',
     }
+
+
+def card_holders(seen, current_name):
+    """Who has had the card: one line per name, newest first, with when it
+    was theirs (first and last thing that happened), what they used and how
+    many times they went in. `seen` = (holder, datetime, service, entered).
+    Nameless one-off holders (a Multisport visit) share one "no name" line."""
+    by_name = {}
+    for holder, when, service, entered in seen:
+        line = by_name.setdefault(holder, {'name': holder, 'first': when, 'last': when,
+                                           'services': [], 'entries': 0})
+        line['first'] = min(line['first'], when)
+        line['last'] = max(line['last'], when)
+        if service and service not in line['services']:
+            line['services'].append(service)
+        line['entries'] += int(entered)
+    lines = sorted(by_name.values(), key=lambda l: l['last'], reverse=True)
+    return [{
+        'name': l['name'],
+        'current': bool(current_name) and l['name'] == current_name,
+        'since': _fmt(l['first'], with_time=False),
+        'until': _fmt(l['last'], with_time=False),
+        'services': ', '.join(l['services']),
+        'entries': l['entries'],
+    } for l in lines]
 
 
 def coached_rights(rights, now):

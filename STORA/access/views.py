@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _, gettext_noop
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST
 
-from .card_actions import card_actions, extend_card, staff_entry
+from .card_actions import card_actions, current_rights, extend_card, staff_entry
 from .mist import TAG_CODE_RE, MistError
 from .models import Trainer
 from .services import (CheckRefused, card_overview, check_instructor, desk_reader_poll, find_cards_by_name,
@@ -81,8 +81,36 @@ def _fill_card_check(context, text, now):
 def _show_overview(context, overview, now):
     context['overview'] = overview
     context['actions'] = card_actions(overview, now.date())
+    context['main'] = main_pass(overview)
     context['rights_data'] = overview['rights']
     context['history_data'] = overview['history']
+    context['holders_data'] = overview['holders']
+    context['live_rights'] = sum(r['status'] in LIVE_STATUSES for r in overview['rights'])
+    context['old_rights'] = len(overview['rights']) - context['live_rights']
+
+
+LIVE_STATUSES = ('active', 'locked', 'not_yet')
+
+
+def main_pass(overview):
+    """The card's current pass for the big box at the top: its service,
+    period, visits left (and today's), and the trainings left when it comes
+    with an instructor. None when the card has no pass."""
+    pass_, own = current_rights(overview['rights'])
+    if not pass_:
+        return None
+    coach = next((r for r in own if r['kind'] == 'svc'), None)
+    return {
+        'service': pass_['service'],
+        'from': pass_['valid_from'],
+        'to': pass_['valid_to'],
+        'left': pass_['left'],
+        'bought': pass_['bought'],
+        'per_day': pass_['per_day'],
+        'left_today': pass_['left_today'],
+        'coach_left': coach['left'] if coach else None,
+        'coach_bought': coach['bought'] if coach else None,
+    }
 
 
 @login_required

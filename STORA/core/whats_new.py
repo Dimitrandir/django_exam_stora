@@ -22,6 +22,10 @@ WHATS_NEW = [
         'points': [
             _('Card check: the rights and the history show the holder of the card for every line, so a card that '
               'was lost and sold again shows who had it before.'),
+            _('Card check has a new look: one box at the top says if the card can go in, whose it is, what pass '
+              'it has and how many visits are left. The instructor buttons come right under it when needed.'),
+            _('Card check: the tables are in tabs (Rights, History, Holders). Rights shows only what still runs; '
+              'the old ones are one tap away. Holders lists everyone who has had the card.'),
         ],
     },
     {

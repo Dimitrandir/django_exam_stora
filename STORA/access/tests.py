@@ -226,6 +226,11 @@ class CardOverviewTests(TestCase):
         self.assertEqual([h['holder'] for h in o['history']],
                          ['ТЕСТ ТРЕНЬОР'] * 4 + ['Мария Петрова'])
         self.assertEqual(o['card']['name'], 'ТЕСТ ТРЕНЬОР')
+        # The Holders tab: newest holder first, marked as the current one.
+        now_, before = o['holders']
+        self.assertEqual((now_['name'], now_['current'], now_['entries']), ('ТЕСТ ТРЕНЬОР', True, 1))
+        self.assertEqual((before['name'], before['current'], before['entries']), ('Мария Петрова', False, 1))
+        self.assertEqual((before['since'], before['until'], before['services']), ('01.11.2026', '01.11.2026', 'КОРЕКЦИЯ 08'))
 
     def test_daily_counter_resets_on_a_new_day(self):
         o = card_overview('ABC123', datetime(2026, 12, 3, 23, 0), client=self.mist)
@@ -293,6 +298,13 @@ class CardCheckViewTests(TestCase):
         self.assertContains(response, 'Has an active pass')
         self.assertContains(response, 'ТЕСТ ТРЕНЬОР')
         self.assertContains(response, 'Instructor checked')
+        # The box at the top: the pass, its visits and its trainings left.
+        main = response.context['main']
+        self.assertEqual((main['service'], main['left'], main['bought']), ('КОРЕКЦИЯ 08', 5, 7))
+        self.assertEqual((main['per_day'], main['left_today']), (7, 5))
+        self.assertEqual((main['coach_left'], main['coach_bought']), (6, 7))
+        self.assertEqual((response.context['live_rights'], response.context['old_rights']), (2, 0))
+        self.assertContains(response, 'card-holders-data')
 
     def test_unknown_card(self):
         self.client.force_login(self.cashier)
