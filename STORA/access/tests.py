@@ -207,6 +207,26 @@ class CardOverviewTests(TestCase):
         self.assertEqual(check['service'], 'Инструктор 07')
         self.assertEqual(entry['service'], 'КОРЕКЦИЯ 08')
 
+    def test_every_holder_is_shown(self):
+        """A card can change hands (lost, found, resold): each right and
+        each event shows who held the card then."""
+        tables = coached_card_tables()
+        tables['PassingEntities'].append({'ID': 99, 'EntType': 'visit', 'EntDate': TL(datetime(2026, 11, 1)),
+                                          'EntInvalid': 0, 'EntName': 'Мария', 'EntSurname': 'Петрова', 'More': ''})
+        tables['SaleDocumentRows'].append({'ID': 200, 'PriceListID': 301})
+        tables['AccessTags'].append({'ID': 399, 'TagType': 'rfid', 'TagCode': 'ABC123', 'PassingEntity': 99,
+                                     'PriceListID': 200, 'StartCount': 1, 'VisitCount': 0,
+                                     'ValidFrom': TL(datetime(2026, 11, 1)), 'ValidTo': TL(datetime(2026, 11, 1, 23, 59))})
+        tables['AccessLog'].insert(0, {'ID': 400, 'TagCode': 'ABC123', 'EventWhat': 'pass',
+                                       'EventTime': TL(datetime(2026, 11, 1, 10)), 'NodeName': 'T1C', 'PassingDir': 0,
+                                       'Destination': '200', 'PassingEntity': 99, 'More': ''})
+        o = card_overview('ABC123', NOW, client=FakeMist(tables))
+        self.assertEqual([r['holder'] for r in o['rights']], ['ТЕСТ ТРЕНЬОР', 'ТЕСТ ТРЕНЬОР', 'Мария Петрова'])
+        # The event without its own PassingEntity takes the owner of the right it used.
+        self.assertEqual([h['holder'] for h in o['history']],
+                         ['ТЕСТ ТРЕНЬОР'] * 4 + ['Мария Петрова'])
+        self.assertEqual(o['card']['name'], 'ТЕСТ ТРЕНЬОР')
+
     def test_daily_counter_resets_on_a_new_day(self):
         o = card_overview('ABC123', datetime(2026, 12, 3, 23, 0), client=self.mist)
         self.assertEqual(o['rights'][1]['left_today'], 5)

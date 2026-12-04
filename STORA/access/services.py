@@ -165,6 +165,15 @@ def describe_event(log):
     return what, ''
 
 
+def entity_name(entity):
+    """The holder's name: the one the cashier typed (More.id.name), else
+    MISTd's own first/last name fields."""
+    more, _reasons = parse_more(entity.get('More'))
+    person = more.get('id') if isinstance(more.get('id'), dict) else {}
+    return person.get('name') or ' '.join(
+        p for p in (entity.get('EntName'), entity.get('EntSurname')) if p)
+
+
 def card_overview(code, now, client=None):
     """Everything the Card check screen shows for one wristband code.
     `now` is the reception PC's local time (naive), like MISTd's own dates.
@@ -182,8 +191,16 @@ def card_overview(code, now, client=None):
                             select='ID,PriceListID,ValidTo')
     price_list = _rows_by_id(client, 'PriceList', [r.get('PriceListID') for r in sale_rows.values()],
                              select='ID,SvcType,SvcName')
-    entities = _rows_by_id(client, 'PassingEntities', [t.get('PassingEntity') for t in tags],
+    # Every holder the card has had: the rights' owners and whoever was on
+    # the card at each event (a lost card can be resold to someone else).
+    entities = _rows_by_id(client, 'PassingEntities',
+                           [t.get('PassingEntity') for t in tags] + [l.get('PassingEntity') for l in logs],
                            select='ID,EntType,EntDate,EntInvalid,EntName,EntSurname,More')
+    tag_entity = {_int(t.get('PriceListID')): _int(t.get('PassingEntity')) for t in tags}
+
+    def holder_of(entity_id):
+        entity = entities.get(_int(entity_id))
+        return entity_name(entity) if entity else ''
 
     def service_of(sale_row_id):
         row = sale_rows.get(_int(sale_row_id))
@@ -214,6 +231,7 @@ def card_overview(code, now, client=None):
             'status': status,
             'status_label': str(STATUS_LABELS[status]),
             'entity_id': _int(tag.get('PassingEntity')),
+            'holder': holder_of(tag.get('PassingEntity')),
             'price_list_id': _int(service.get('ID')),
             # Where the right really ends: a coached pass is written "locked"
             # (its own end date is yesterday), the sale line keeps the real end.
@@ -238,6 +256,9 @@ def card_overview(code, now, client=None):
             'event_label': str(label),
             'detail': detail,
             'service': service.get('SvcName') or '',
+            # The event's own holder; older events without one: the owner of
+            # the right the event used.
+            'holder': holder_of(log.get('PassingEntity') or tag_entity.get(_int(log.get('Destination')))),
             'place': place_label(log.get('NodeName')),
         })
 
@@ -248,12 +269,8 @@ def card_overview(code, now, client=None):
         for tag in tags:
             entity = entities.get(_int(tag.get('PassingEntity')))
             if entity and (kind is None or entity.get('EntType') == kind):
-                more, _reasons = parse_more(entity.get('More'))
-                person = more.get('id') or {}
-                name = person.get('name') or ' '.join(
-                    p for p in (entity.get('EntName'), entity.get('EntSurname')) if p)
                 card = {
-                    'name': name,
+                    'name': entity_name(entity),
                     'type': entity.get('EntType') or '',
                     'issued': _fmt(timelog_to_datetime(entity.get('EntDate'))),
                     'cancelled': bool(_int(entity.get('EntInvalid'))),

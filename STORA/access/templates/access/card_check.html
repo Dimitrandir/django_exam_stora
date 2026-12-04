@@ -332,6 +332,7 @@ document.addEventListener('DOMContentLoaded', function () {
         {title: '{% translate "Status" %}', field: 'status_label', width: 130, formatter: statusFormatter},
         {title: '{% translate "Kind" %}', field: 'kind_label', width: 110},
         {title: '{% translate "Service" %}', field: 'service', minWidth: 180, widthGrow: 2},
+        {title: '{% translate "Holder" %}', field: 'holder', minWidth: 150, widthGrow: 1},
         {title: '{% translate "From" %}', field: 'valid_from', width: 110},
         {title: '{% translate "To" %}', field: 'valid_to', width: 110},
         {title: '{% translate "Visits left" %}', field: 'left', width: 120, hozAlign: 'right', formatter: leftFormatter},
@@ -363,6 +364,7 @@ document.addEventListener('DOMContentLoaded', function () {
         {title: '{% translate "Event" %}', field: 'event_label', width: 190, formatter: eventFormatter},
         {title: '{% translate "Details" %}', field: 'detail', minWidth: 160, widthGrow: 2},
         {title: '{% translate "Service" %}', field: 'service', minWidth: 160, widthGrow: 2},
+        {title: '{% translate "Holder" %}', field: 'holder', minWidth: 150, widthGrow: 1},
         {title: '{% translate "Turnstile" %}', field: 'place', width: 100},
     ], {placeholder: '{% translate "Nothing has happened with this card yet." %}'});
     var historyTitle = document.createElement('span');

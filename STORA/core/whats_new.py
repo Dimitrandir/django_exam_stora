@@ -18,6 +18,13 @@ RECENT_DAYS = 7
 
 WHATS_NEW = [
     {
+        'date': date(2026, 12, 4),
+        'points': [
+            _('Card check: the rights and the history show the holder of the card for every line, so a card that '
+              'was lost and sold again shows who had it before.'),
+        ],
+    },
+    {
         'date': date(2026, 12, 3),
         'points': [
             _('The register has a "Card check" button at the bottom. It opens over the cart, so the sale you '
