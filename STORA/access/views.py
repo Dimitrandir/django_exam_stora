@@ -236,3 +236,26 @@ def card_staff_entry(request):
     else:
         messages.success(request, _('One visit taken off. %(left)s left.') % {'left': change.visits_left})
     return _back_to_card(request, code)
+
+
+@login_required
+@permission_required('sales.view_saleattributes', raise_exception=True)
+def visits_report(request):
+    """Pool report for a period: trainers, clients, services (see reports.py)."""
+    from STORA.reports.forms import ReportPeriodForm
+    from .reports import visits_report as build
+
+    today = reception_now().date()
+    default_start = today.replace(day=1)
+    form = ReportPeriodForm(request.GET or None, initial={'start_date': default_start, 'end_date': today})
+    start, end = default_start, today
+    if form.is_valid():
+        start, end = form.cleaned_data['start_date'], form.cleaned_data['end_date']
+        if end < start:
+            start, end = end, start
+    context = {'form': form, 'start_date': start, 'end_date': end, 'report': None, 'error': None}
+    try:
+        context['report'] = build(start, end)
+    except MistError:
+        context['error'] = _(MIST_DOWN)
+    return render(request, 'access/visits_report.html', context)

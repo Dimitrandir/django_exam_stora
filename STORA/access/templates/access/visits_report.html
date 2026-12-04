@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% load static cache_bust i18n %}
+
+{% block title %}STORA - {% translate "Pool visits" %}{% endblock %}
+
+{% block main_class %}main-wide{% endblock %}
+{% block container_class %}container-fluid{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/tabulator/tabulator_bootstrap5.min.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="card-check">
+    <header class="page-header mb-4">
+        <h1 class="h2 mb-1">{% translate "Pool visits" %}</h1>
+        <p class="text-muted mb-0">{% translate "Trainings per trainer, visits per client and per service, read from the turnstile program." %}</p>
+    </header>
+
+    {% if form.errors %}<div class="form-errors">{{ form.errors }}</div>{% endif %}
+
+    <section class="report-page__filter-bar">
+        <form method="get" class="report-page__filter-form">
+            <div class="report-page__filter-field">{{ form.start_date.label_tag }}{{ form.start_date }}</div>
+            <div class="report-page__filter-field">{{ form.end_date.label_tag }}{{ form.end_date }}</div>
+            <button type="submit" class="report-page__filter-submit">{% translate "Show report" %}</button>
+        </form>
+    </section>
+
+    {% if error %}
+        <p class="card-check-error" role="alert">{{ error }}</p>
+    {% elif report %}
+        <div class="card-tabs" role="tablist">
+            <button type="button" class="card-tab is-active" role="tab" aria-selected="true" aria-controls="visits-trainers-card" data-tab="trainers">
+                {% translate "Trainers" %}<span class="card-tab__count">{{ report.trainers|length }}</span>
+            </button>
+            <button type="button" class="card-tab" role="tab" aria-selected="false" aria-controls="visits-clients-card" data-tab="clients">
+                {% translate "Clients" %}<span class="card-tab__count">{{ report.clients|length }}</span>
+            </button>
+            <button type="button" class="card-tab" role="tab" aria-selected="false" aria-controls="visits-services-card" data-tab="services">
+                {% translate "Services" %}<span class="card-tab__count">{{ report.services|length }}</span>
+            </button>
+        </div>
+        {{ report.trainers|json_script:"visits-trainers-data" }}
+        {{ report.clients|json_script:"visits-clients-data" }}
+        {{ report.services|json_script:"visits-services-data" }}
+        <div id="visits-trainers-card" class="data-table-card tabulator-classic card-tab-panel" role="tabpanel">
+            <div id="visits-trainers-table" class="tabulator-classic"></div>
+        </div>
+        <div id="visits-clients-card" class="data-table-card tabulator-classic card-tab-panel" role="tabpanel" hidden>
+            <div id="visits-clients-table" class="tabulator-classic"></div>
+        </div>
+        <div id="visits-services-card" class="data-table-card tabulator-classic card-tab-panel" role="tabpanel" hidden>
+            <div id="visits-services-table" class="tabulator-classic"></div>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_js %}
+{% if report %}
+<script src="{% static 'vendor/sheetjs/xlsx.full.min.js' %}"></script>
+<script src="{% static 'vendor/tabulator/tabulator.min.js' %}"></script>
+<script src="{% static_v 'js/data-table.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var period = '{{ start_date|date:"Y-m-d" }}_{{ end_date|date:"Y-m-d" }}';
+    var sum = {bottomCalc: 'sum', hozAlign: 'right'};
+    function table(name, columns, sheet) {
+        var t = initExcelStyleTable('#visits-' + name + '-table', 'visits-' + name + '-data', columns,
+                                    {placeholder: '{% translate "Nothing in this period." %}'});
+        attachTableExportToToolbar(t, '#visits-' + name + '-card', 'pool_' + name + '_' + period + '.xlsx', sheet);
+    }
+    var builders = {
+        trainers: function () {
+            table('trainers', [
+                {title: '{% translate "Trainer" %}', field: 'trainer', minWidth: 200, widthGrow: 1},
+                {title: '{% translate "Service" %}', field: 'service', minWidth: 200, widthGrow: 1},
+                Object.assign({title: '{% translate "Trainings" %}', field: 'trainings', width: 130}, sum),
+                Object.assign({title: '{% translate "Cards" %}', field: 'cards', width: 110}, sum),
+            ], '{% translate "Trainers" %}');
+        },
+        clients: function () {
+            table('clients', [
+                {title: '{% translate "Holder" %}', field: 'holder', minWidth: 200, widthGrow: 1},
+                {title: '{% translate "Card" %}', field: 'cards', width: 160},
+                Object.assign({title: '{% translate "Entries" %}', field: 'entries', width: 110}, sum),
+                {title: '{% translate "Services" %}', field: 'services', minWidth: 220, widthGrow: 2},
+                {title: '{% translate "First visit" %}', field: 'first', width: 150},
+                {title: '{% translate "Last visit" %}', field: 'last', width: 150},
+            ], '{% translate "Clients" %}');
+        },
+        services: function () {
+            table('services', [
+                {title: '{% translate "Service" %}', field: 'service', minWidth: 240, widthGrow: 2},
+                Object.assign({title: '{% translate "Entries" %}', field: 'entries', width: 120}, sum),
+                Object.assign({title: '{% translate "Instructor checks" %}', field: 'checks', width: 170}, sum),
+                Object.assign({title: '{% translate "Cards" %}', field: 'cards', width: 110}, sum),
+            ], '{% translate "Services" %}');
+        },
+    };
+    var built = {};
+    function openTab(name) {
+        document.querySelectorAll('.card-tab').forEach(function (tab) {
+            var on = tab.dataset.tab === name;
+            tab.classList.toggle('is-active', on);
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            document.getElementById(tab.getAttribute('aria-controls')).hidden = !on;
+        });
+        if (!built[name]) { built[name] = true; builders[name](); }
+    }
+    document.querySelectorAll('.card-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () { openTab(tab.dataset.tab); });
+    });
+    openTab('trainers');
+});
+</script>
+{% endif %}
+{% endblock %}

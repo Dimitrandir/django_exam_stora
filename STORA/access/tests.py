@@ -45,6 +45,14 @@ class FakeMist:
                 entity = int(where.split('PassingEntity=')[1].split()[0])
                 rows = [r for r in rows if r.get('TagType') == 'rfid' and r.get('PassingEntity') == entity]
             rows = sorted(rows, key=lambda r: -r['ID'])
+        elif where.startswith('EventTime>='):
+            # The visits report: a period, some event kinds, paged by ID.
+            a, b = (int(x) for x in re.findall(r'EventTime[<>]=(\d+)', where))
+            kinds = re.findall(r"'([a-z-]+)'", where)
+            after = int(re.search(r'ID>(\d+)', where).group(1))
+            limit = int(re.search(r'LIMIT (\d+)', where).group(1))
+            rows = sorted([r for r in rows if a <= r['EventTime'] <= b and r['EventWhat'] in kinds and r['ID'] > after],
+                          key=lambda r: r['ID'])[:limit]
         elif where.startswith('ID IN ('):
             ids = {int(x) for x in where[len('ID IN ('):-1].split(',')}
             rows = [r for r in rows if r['ID'] in ids]
@@ -1003,6 +1011,62 @@ class CardStornoTests(TestCase):
         self.assertContains(response, 'switches the card off')
         codes = {row['card'] for row in response.context['lines_data']}
         self.assertEqual(codes, {'32005B52FD', '3300700279', ''})
+
+
+class VisitsReportTests(TestCase):
+    """Pool report: trainings per trainer, entries per client and service."""
+
+    def tables(self):
+        t = coached_card_tables()
+        # A nameless Multisport visit on another card, and a staff entry.
+        t['PassingEntities'].append({'ID': 101, 'EntType': 'visit', 'EntDate': TL(datetime(2026, 12, 3, 9)),
+                                     'EntInvalid': 0, 'EntName': '', 'EntSurname': '', 'More': ''})
+        t['SaleDocumentRows'].append({'ID': 203, 'PriceListID': 303})
+        t['PriceList'].append({'ID': 303, 'SvcType': 'Еднократно', 'SvcName': 'MULTISPORT'})
+        for log in t['AccessLog']:
+            log.setdefault('PassingEntity', 100 if log['TagCode'] == 'ABC123' else 0)
+        t['AccessLog'] += [
+            {'ID': 507, 'TagCode': 'CDE456', 'EventWhat': 'pass', 'EventTime': TL(datetime(2026, 12, 3, 9, 5)),
+             'NodeName': 'T1C', 'PassingDir': 0, 'Destination': '203', 'PassingEntity': 101, 'More': ''},
+            {'ID': 508, 'TagCode': 'ABC123', 'EventWhat': 'dec', 'EventTime': TL(datetime(2026, 12, 3, 18)),
+             'NodeName': 'UI', 'PassingDir': 0, 'Destination': '201', 'PassingEntity': 100, 'More': ''},
+            # Out of the period.
+            {'ID': 509, 'TagCode': 'ABC123', 'EventWhat': 'pass', 'EventTime': TL(datetime(2026, 12, 5, 9)),
+             'NodeName': 'T1C', 'PassingDir': 0, 'Destination': '201', 'PassingEntity': 100, 'More': ''},
+        ]
+        return t
+
+    def test_report(self):
+        from .reports import visits_report
+        with translation.override('en'):
+            r = visits_report(date(2026, 12, 3), date(2026, 12, 4), client=FakeMist(self.tables()))
+        self.assertEqual(r['trainers'], [{'trainer': 'Симо Иванов', 'service': 'Инструктор 07', 'trainings': 1,
+                                          'cards': 1}])
+        clients = {c['holder']: c for c in r['clients']}
+        # One entry through the turnstile + one staff entry; the exit is not counted.
+        self.assertEqual((clients['ТЕСТ ТРЕНЬОР']['entries'], clients['ТЕСТ ТРЕНЬОР']['services']), (2, 'КОРЕКЦИЯ 08'))
+        self.assertEqual((clients['No name']['entries'], clients['No name']['cards']), (1, 'CDE456'))
+        services = {s['service']: (s['entries'], s['checks'], s['cards']) for s in r['services']}
+        self.assertEqual(services, {'КОРЕКЦИЯ 08': (2, 0, 1), 'MULTISPORT': (1, 0, 1), 'Инструктор 07': (0, 1, 1)})
+
+    def test_pages_through_a_long_period(self):
+        from . import reports
+        with patch.object(reports, 'PAGE', 2):
+            r = reports.visits_report(date(2026, 12, 3), date(2026, 12, 4), client=FakeMist(self.tables()))
+        self.assertEqual(r['events'], 5)   # check, pass in, pass out, the visit, the staff entry -- the deny is not one
+
+    def test_view(self):
+        user = User.objects.create_user(username='rep-mgr', password='pass12345', role=User.MANAGER)
+        self.client.force_login(user)
+        with patch('STORA.access.reports.MistClient', return_value=FakeMist(self.tables())):
+            response = self.client.get(reverse('visits_report'), {'start_date': '2026-12-03', 'end_date': '2026-12-04'},
+                                       HTTP_ACCEPT_LANGUAGE='en')
+        self.assertEqual(response.context['report']['trainers'][0]['trainer'], 'Симо Иванов')
+        self.assertContains(response, 'visits-clients-data')
+        with patch('STORA.access.reports.MistClient') as mist:
+            mist.return_value.query.side_effect = MistError('down')
+            response = self.client.get(reverse('visits_report'), HTTP_ACCEPT_LANGUAGE='en')
+        self.assertContains(response, 'is not answering')
 
 
 class CardBriefTests(TestCase):
