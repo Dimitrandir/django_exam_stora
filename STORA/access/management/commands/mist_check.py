@@ -67,6 +67,15 @@ class Command(BaseCommand):
             self.stdout.write(f'{name}: {self._raw(host, port, path, version, extra, timeout)}')
         # Two requests on one open connection: is only the first one slow?
         self.stdout.write(f'11 two requests on one connection: {self._twice(host, port, path, timeout)}')
+        # What the screens actually use.
+        from STORA.access.mist import MistClient
+        started = time.monotonic()
+        try:
+            rows = MistClient(timeout=timeout).query('AccessTags', where)
+            result = f'OK, {len(rows)} rows'
+        except Exception as exc:     # noqa: BLE001
+            result = f'FAILED {exc}'
+        self.stdout.write(f"12 STORA's own MISTd client: {result} ({time.monotonic() - started:.2f} s)")
 
     @staticmethod
     def _request(path, host, port, version, extra):

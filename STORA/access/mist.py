@@ -10,12 +10,11 @@ Writes (POST/PUT) use the same calls the racs-test scripts proved on the
 live turnstiles on 2026-12-02/03: a new row is POSTed with its own ID taken
 from GetNextKey, a change is a PUT of only the changed fields.
 """
+import http.client
 import json
 import logging
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
 from datetime import datetime
 
 from django.conf import settings
@@ -27,11 +26,6 @@ TIMELOG_EMPTY = 132875550720
 
 logger = logging.getLogger(__name__)
 
-# MISTd always runs on this same PC: never send its requests through a proxy.
-# On Windows urllib picks up the system (Internet Options) proxy by itself,
-# and a proxy cannot reach 127.0.0.1 of this PC -- every call then only
-# timed out, while the same URL in PowerShell answered at once.
-_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 # A wristband/card code is a short hex string (e.g. 32005BBD23). Anything else
 # is refused before it gets anywhere near the `where=` SQL text of the API.
@@ -48,14 +42,6 @@ class MistError(Exception):
         logger.warning('MISTd: %s', message)
 
 
-def _http_detail(exc):
-    """What MISTd said with an HTTP error (mORMot puts the reason in the body)."""
-    if isinstance(exc, urllib.error.HTTPError):
-        try:
-            return f'HTTP {exc.code} {exc.read().decode("utf-8", "replace")[:300]}'
-        except OSError:
-            return f'HTTP {exc.code}'
-    return str(exc)
 
 
 def timelog_to_datetime(value):
@@ -127,19 +113,37 @@ class MistClient:
         self.base_url = (base_url or settings.MIST_API_URL).rstrip('/')
         self.timeout = timeout or settings.MIST_API_TIMEOUT
 
-    def _get(self, path, params=None):
-        url = f'{self.base_url}/{path}'
-        if params:
-            url += '?' + urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
+    def _request(self, method, path, body=None):
+        """One HTTP call to MISTd -> (status, text). Asks for a kept-alive
+        connection: MISTd (mORMot) answers a "Connection: close" request
+        only after a 5 s pause -- measured on the reception PC with
+        `manage.py mist_check` -- and urllib always sends "close", so every
+        call ran into the timeout. http.client sends what we tell it. No
+        proxy either: MISTd is always on this same PC."""
+        split = urllib.parse.urlsplit(self.base_url)
+        headers = {'Connection': 'Keep-Alive', 'Accept': 'application/json'}
+        if body is not None:
+            headers['Content-Type'] = 'application/json; charset=utf-8'
+        connection = http.client.HTTPConnection(split.hostname, split.port or 80, timeout=self.timeout)
         try:
-            with _opener.open(url, timeout=self.timeout) as response:
-                body = response.read().decode('utf-8')
-        except (urllib.error.URLError, OSError) as exc:
-            raise MistError(f'MISTd is not reachable at {url} -- {_http_detail(exc)}') from exc
-        if not body.strip():
+            connection.request(method, f'{split.path}/{path}', body=body, headers=headers)
+            response = connection.getresponse()
+            return response.status, response.read().decode('utf-8', 'replace')
+        except (OSError, http.client.HTTPException) as exc:
+            raise MistError(f'MISTd is not reachable at {self.base_url} ({method} {path}) -- {exc}') from exc
+        finally:
+            connection.close()
+
+    def _get(self, path, params=None):
+        if params:
+            path += '?' + urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
+        status, text = self._request('GET', path)
+        if status >= 300:
+            raise MistError(f'MISTd answered {status} to GET {path} -- {text[:300]}')
+        if not text.strip():
             return None
         try:
-            return json.loads(body)
+            return json.loads(text)
         except ValueError as exc:
             raise MistError(f'MISTd sent an answer that is not JSON for {path}.') from exc
 
@@ -150,16 +154,9 @@ class MistClient:
         return rows_from_response(self._get(table, {'select': select, 'where': where}))
 
     def _send(self, method, path, obj):
-        data = json.dumps(obj, ensure_ascii=False).encode('utf-8')
-        request = urllib.request.Request(f'{self.base_url}/{path}', data=data, method=method,
-                                         headers={'Content-Type': 'application/json; charset=utf-8'})
-        try:
-            with _opener.open(request, timeout=self.timeout) as response:
-                status = response.status
-        except (urllib.error.URLError, OSError) as exc:
-            raise MistError(f'MISTd refused {method} {path} -- {_http_detail(exc)}') from exc
+        status, text = self._request(method, path, json.dumps(obj, ensure_ascii=False).encode('utf-8'))
         if status >= 300:
-            raise MistError(f'MISTd answered {status} to {method} {path}.')
+            raise MistError(f'MISTd answered {status} to {method} {path} -- {text[:300]}')
 
     def get(self, table, row_id):
         """One row by ID, or None."""
