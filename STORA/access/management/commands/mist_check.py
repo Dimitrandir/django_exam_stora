@@ -51,15 +51,69 @@ class Command(BaseCommand):
                 result = f'FAILED {type(exc).__name__}: {exc}'
             self.stdout.write(f'{name}: {result} ({time.monotonic() - started:.2f} s)')
 
-        # The same request written by hand, HTTP/1.0 and nothing else.
-        host, port = urllib.parse.urlsplit(base).hostname, urllib.parse.urlsplit(base).port or 80
-        path = urllib.parse.urlsplit(base).path + '/AccessTags?' + query_ps
+        # The same request written by hand, timing each step: connect, first
+        # byte of the answer, whole answer.
+        split = urllib.parse.urlsplit(base)
+        host, port = split.hostname, split.port or 80
+        path = split.path + '/AccessTags?' + query_ps
+        ps_agent = 'Mozilla/5.0 (Windows NT; Windows NT 10.0; en-US) WindowsPowerShell/5.1'
+        raw = [
+            ('7 raw HTTP/1.0', 'HTTP/1.0', {}),
+            ('8 raw HTTP/1.1, Connection: close', 'HTTP/1.1', {'Connection': 'close'}),
+            ('9 raw HTTP/1.1, Connection: Keep-Alive', 'HTTP/1.1', {'Connection': 'Keep-Alive'}),
+            ('10 raw HTTP/1.1 like PowerShell', 'HTTP/1.1', {'Connection': 'Keep-Alive', 'User-Agent': ps_agent}),
+        ]
+        for name, version, extra in raw:
+            self.stdout.write(f'{name}: {self._raw(host, port, path, version, extra, timeout)}')
+        # Two requests on one open connection: is only the first one slow?
+        self.stdout.write(f'11 two requests on one connection: {self._twice(host, port, path, timeout)}')
+
+    @staticmethod
+    def _request(path, host, port, version, extra):
+        headers = {'Host': f'{host}:{port}', **extra}
+        return (f'GET {path} {version}\r\n' + ''.join(f'{k}: {v}\r\n' for k, v in headers.items())
+                + '\r\n').encode()
+
+    @staticmethod
+    def _read_answer(sock):
+        """Reads one answer; returns (status line, seconds to first byte)."""
+        started = time.monotonic()
+        data = sock.recv(65536)
+        first = time.monotonic() - started
+        head, _, body = data.partition(b'\r\n\r\n')
+        length = None
+        for line in head.split(b'\r\n')[1:]:
+            name, _, value = line.partition(b':')
+            if name.strip().lower() == b'content-length':
+                length = int(value.strip())
+        while length is not None and len(body) < length:
+            chunk = sock.recv(65536)
+            if not chunk:
+                break
+            body += chunk
+        return head.split(b'\r\n')[0].decode('latin-1'), first
+
+    def _raw(self, host, port, path, version, extra, timeout):
         started = time.monotonic()
         try:
             with socket.create_connection((host, port), timeout=timeout) as sock:
-                sock.sendall(f'GET {path} HTTP/1.0\r\nHost: {host}:{port}\r\n\r\n'.encode())
-                first = sock.recv(200).split(b'\r\n')[0].decode('latin-1')
-            result = f'answer "{first}"'
+                connected = time.monotonic() - started
+                sock.sendall(self._request(path, host, port, version, extra))
+                status, first = self._read_answer(sock)
         except Exception as exc:     # noqa: BLE001
-            result = f'FAILED {type(exc).__name__}: {exc}'
-        self.stdout.write(f'7 card query, raw socket HTTP/1.0: {result} ({time.monotonic() - started:.2f} s)')
+            return f'FAILED {type(exc).__name__}: {exc} ({time.monotonic() - started:.2f} s)'
+        return (f'"{status}" connect {connected:.2f} s, first byte after {first:.2f} s, '
+                f'total {time.monotonic() - started:.2f} s')
+
+    def _twice(self, host, port, path, timeout):
+        try:
+            with socket.create_connection((host, port), timeout=timeout) as sock:
+                times = []
+                for _ in range(2):
+                    started = time.monotonic()
+                    sock.sendall(self._request(path, host, port, 'HTTP/1.1', {'Connection': 'Keep-Alive'}))
+                    self._read_answer(sock)
+                    times.append(f'{time.monotonic() - started:.2f} s')
+        except Exception as exc:     # noqa: BLE001
+            return f'FAILED {type(exc).__name__}: {exc}'
+        return ' then '.join(times)
