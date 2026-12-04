@@ -15,7 +15,10 @@
     <div class="d-flex justify-content-between align-items-center">
         {% if not embedded %}<h1>{% translate "Card check" %}</h1>{% endif %}
         {% if perms.sales.add_saleattributes and not embedded %}
-            <a href="{% url 'sale_add' %}" class="pill-btn pill-btn--outline">{% translate "Back to Sales" %}</a>
+            <div class="d-flex gap-2">
+                <a href="{% url 'recent_events' %}" class="pill-btn pill-btn--outline">{% translate "Last turnstile events" %}</a>
+                <a href="{% url 'sale_add' %}" class="pill-btn pill-btn--outline">{% translate "Back to Sales" %}</a>
+            </div>
         {% endif %}
     </div>
 

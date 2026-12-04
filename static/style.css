@@ -5103,3 +5103,37 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
     color: #8a4b08;
     max-width: 80ch;
 }
+
+/* Last turnstile events (access/recent_events.html): one tile per device
+   with its newest event; the active tile filters the table below. */
+.recent-devices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 6px 0 14px;
+}
+.recent-device {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 170px;
+    padding: 10px 16px;
+    border: 1px solid #d5dde8;
+    border-radius: 16px;
+    background: #fff;
+    color: var(--primary-color);
+    text-align: left;
+    box-shadow: 0 2px 8px rgba(43, 111, 209, 0.08);
+}
+.recent-device b { font-size: 1.05rem; }
+.recent-device span { font-size: 0.85rem; color: #5b6675; }
+.recent-device.is-active {
+    border: 2px solid var(--brand-blue-deep);
+    background: #eef4fd;
+}
+.recent-events .tabulator-row { cursor: pointer; }
+.recent-event { font-weight: 700; }
+.recent-event--good { color: var(--brand-green-deep); }
+.recent-event--bad { color: var(--danger-color); }
+.recent-event__detail { margin-left: 8px; color: #5b6675; }

@@ -17,7 +17,7 @@ from .card_actions import card_actions, current_rights, extend_card, staff_entry
 from .mist import TAG_CODE_RE, MistError
 from .models import Trainer
 from .services import (CheckRefused, card_overview, check_instructor, desk_reader_poll, find_cards_by_name,
-                       last_tapped_card, name_search_words)
+                       last_tapped_card, name_search_words, recent_events)
 
 
 def reception_now():
@@ -259,3 +259,18 @@ def visits_report(request):
     except MistError:
         context['error'] = _(MIST_DOWN)
     return render(request, 'access/visits_report.html', context)
+
+
+@login_required
+@permission_required('sales.add_saleattributes', raise_exception=True)
+def recent_events_view(request):
+    """The last events on every turnstile and at the desk, newest first.
+    The page asks again every few seconds (?format=json) to stay current."""
+    events, error = [], None
+    try:
+        events = recent_events(now=reception_now())
+    except MistError:
+        error = _(MIST_DOWN)
+    if request.GET.get('format') == 'json':
+        return JsonResponse({'events': events, 'error': error})
+    return render(request, 'access/recent_events.html', {'events': events, 'error': error})

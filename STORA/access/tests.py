@@ -70,6 +70,13 @@ class FakeMist:
         elif where.startswith('PassingEntity IN ('):
             ids = {int(x) for x in where[len('PassingEntity IN ('):-1].split(',')}
             rows = [r for r in rows if r.get('PassingEntity') in ids]
+        elif where.startswith("EventWhat<>'grant'"):
+            # Last events of every card.
+            limit = int(re.search(r'LIMIT (\d+)', where).group(1))
+            rows = sorted([r for r in rows if r['EventWhat'] != 'grant'], key=lambda r: -r['ID'])[:limit]
+        elif where.startswith('TagCode IN ('):
+            codes = set(re.findall(r"'([0-9A-Fa-f]+)'", where))
+            rows = [r for r in rows if r.get('TagCode') in codes]
         elif 'ORDER BY ID DESC LIMIT 1' in where:
             rows = sorted(rows, key=lambda r: -r['ID'])[:1]
         return [dict(r) for r in rows]
@@ -1292,3 +1299,42 @@ class LockedPassDisplayTests(TestCase):
         o = card_overview('ABC123', NOW, client=FakeMist(tables))
         pass_ = next(r for r in o['rights'] if r['kind'] == 'rfid')
         self.assertEqual((pass_['status'], pass_['valid_to']), ('locked', '06.01.2027'))
+
+
+class RecentEventsTests(TestCase):
+    """Last turnstile events: every card, newest first, with holder and visits left."""
+
+    def test_recent_events(self):
+        from .services import recent_events
+        with translation.override('en'):
+            events = recent_events(now=datetime(2026, 12, 3, 12), client=FakeMist(coached_card_tables()))
+        self.assertEqual([e['id'] for e in events], [506, 505, 504, 502, 501])   # no 'grant'
+        self.assertEqual(events[2]['when'], '11:16:41')
+        self.assertEqual(recent_events(now=datetime(2026, 12, 4, 9), client=FakeMist(coached_card_tables()))[2]['when'],
+                         '03.12 11:16')
+        exit_, entry = events[1], events[2]
+        self.assertEqual((entry['device'], entry['event_label'], entry['holder'], entry['service']),
+                         ('T1 · Entry', 'Entry', 'ТЕСТ ТРЕНЬОР', 'КОРЕКЦИЯ 08'))
+        self.assertEqual((entry['visits_left'], entry['trainings_left']), ('5 / 7', '6 / 7'))
+        self.assertEqual(exit_['device'], 'T1 · Exit')
+        check = events[3]
+        self.assertEqual((check['device'], check['detail'], check['trainings_left']), ('Desk', 'Симо Иванов', '6 / 7'))
+        self.assertEqual(events[0]['holder'], '')   # an unknown card
+
+    def test_limit(self):
+        from .services import recent_events
+        self.assertEqual(len(recent_events(limit=2, client=FakeMist(coached_card_tables()))), 2)
+
+    def test_view(self):
+        user = User.objects.create_user(username='ev-cashier', password='pass12345', role=User.MANAGER)
+        self.client.force_login(user)
+        with patch('STORA.access.services.MistClient', return_value=FakeMist(coached_card_tables())):
+            page = self.client.get(reverse('recent_events'), HTTP_ACCEPT_LANGUAGE='en')
+            data = self.client.get(reverse('recent_events'), {'format': 'json'}, HTTP_ACCEPT_LANGUAGE='en').json()
+        self.assertContains(page, 'recent-events-data')
+        self.assertEqual(len(data['events']), 5)
+        self.assertIsNone(data['error'])
+        with patch('STORA.access.services.MistClient') as mist:
+            mist.return_value.query.side_effect = MistError('down')
+            data = self.client.get(reverse('recent_events'), {'format': 'json'}, HTTP_ACCEPT_LANGUAGE='en').json()
+        self.assertIn('is not answering', data['error'])

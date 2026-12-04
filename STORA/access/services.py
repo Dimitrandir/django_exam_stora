@@ -602,3 +602,85 @@ def find_cards_by_name(text, now, client=None):
                       'issued': _fmt(timelog_to_datetime(entity.get('EntDate')), with_time=False)})
     found.sort(key=lambda c: not c['active'])   # stable: active first, newest first inside each group
     return found
+
+
+RECENT_EVENTS = 30
+
+
+def device_label(log):
+    """'T1 · Entry', 'Door · Exit', 'Desk': where an event happened, with the
+    way through for turnstile passes."""
+    place = place_label(log.get('NodeName'))
+    if log.get('EventWhat') in ('pass', 'deny', 'miss') and log.get('NodeName') != 'UI':
+        way = _('Exit') if _int(log.get('PassingDir')) == 1 else _('Entry')
+        return f'{place} · {way}'
+    return place
+
+
+def recent_events(limit=RECENT_EVENTS, now=None, client=None):
+    """The newest `limit` turnstile/desk events of all cards, newest first:
+    when, where, what, which card, whose, which service and how many visits
+    (and trainings) the right has left now."""
+    client = client or MistClient()
+    # 'grant' is always followed by 'pass' or 'miss' -- skipped like in the card history.
+    logs = [log for log in client.query('AccessLog', f"EventWhat<>'grant' ORDER BY ID DESC LIMIT {limit}")
+            if log.get('EventWhat') != 'grant'][:limit]
+    codes = sorted({(log.get('TagCode') or '').upper() for log in logs} - {''})
+    codes = [c for c in codes if TAG_CODE_RE.match(c)]
+    tags = []
+    if codes:
+        tags = client.query('AccessTags', 'TagCode IN ({})'.format(','.join(f"'{c}'" for c in codes)),
+                            select='ID,TagType,TagCode,PassingEntity,PriceListID,StartCount,VisitCount')
+    sale_rows = _rows_by_id(client, 'SaleDocumentRows', [l.get('Destination') for l in logs] +
+                            [t.get('PriceListID') for t in tags], select='ID,PriceListID')
+    price_list = _rows_by_id(client, 'PriceList', [r.get('PriceListID') for r in sale_rows.values()],
+                             select='ID,SvcName')
+    tag_by_sale_row = {(t.get('TagCode') or '').upper() + ':' + str(_int(t.get('PriceListID'))): t for t in tags}
+    entities = _rows_by_id(client, 'PassingEntities', [l.get('PassingEntity') for l in logs] +
+                           [t.get('PassingEntity') for t in tags], select='ID,EntName,EntSurname,More')
+
+    def service_name(sale_row_id):
+        row = sale_rows.get(_int(sale_row_id)) or {}
+        return (price_list.get(_int(row.get('PriceListID'))) or {}).get('SvcName') or ''
+
+    def left_text(tag):
+        return f"{_int(tag.get('VisitCount')) or 0} / {_int(tag.get('StartCount')) or 0}" if tag else ''
+
+    events = []
+    for log in logs:
+        label, detail = describe_event(log)
+        code = (log.get('TagCode') or '').upper()
+        when = timelog_to_datetime(log.get('EventTime'))
+        tag = tag_by_sale_row.get(f"{code}:{_int(log.get('Destination'))}")
+        entity_id = _int(log.get('PassingEntity')) or _int((tag or {}).get('PassingEntity'))
+        entity = entities.get(entity_id)
+        visits = trainings = ''
+        if tag and tag.get('TagType') == 'svc':
+            trainings = left_text(tag)
+        elif tag:
+            visits = left_text(tag)
+            # The instructor service on the same card, if the pass has one.
+            svc = [t for t in tags if t.get('TagType') == 'svc' and (t.get('TagCode') or '').upper() == code
+                   and _int(t.get('PassingEntity')) == entity_id]
+            if svc:
+                trainings = left_text(max(svc, key=lambda t: _int(t.get('ID')) or 0))
+        events.append({
+            'id': _int(log.get('ID')),
+            'date': _fmt(when, with_time=False),
+            'time': when.strftime('%H:%M:%S') if when else '',
+            # Today's events by the clock only, older ones with their day.
+            'when': (when.strftime('%H:%M:%S') if now and when.date() == now.date()
+                     else when.strftime('%d.%m %H:%M')) if when else '',
+            'device': device_label(log),
+            'way': ('out' if _int(log.get('PassingDir')) == 1 else 'in') if log.get('NodeName') != 'UI' else '',
+            'place': place_label(log.get('NodeName')),
+            'event': log.get('EventWhat') or '',
+            'event_label': str(label),
+            'detail': detail,
+            'code': code,
+            'holder': entity_name(entity) if entity else '',
+            'service': service_name(log.get('Destination')),
+            'visits_left': visits,
+            'trainings_left': trainings,
+        })
+    return events

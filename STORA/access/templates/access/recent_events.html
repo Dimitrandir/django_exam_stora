@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% load static cache_bust i18n %}
+
+{% block title %}STORA - {% translate "Last turnstile events" %}{% endblock %}
+
+{% block main_class %}main-wide{% endblock %}
+{% block container_class %}container-fluid{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/tabulator/tabulator_bootstrap5.min.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="card-check recent-events">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h1 class="mb-0">{% translate "Last turnstile events" %}</h1>
+        <div class="d-flex gap-2 align-items-center">
+            <span class="desk-reader-chip desk-reader-chip--ok" id="recent-events-clock-chip"><span class="desk-reader-chip__dot" aria-hidden="true"></span><span id="recent-events-clock">{% translate "Updates by itself" %}</span></span>
+            <a href="{% url 'card_check' %}" class="pill-btn pill-btn--outline">{% translate "Card check" %}</a>
+        </div>
+    </div>
+    <p class="text-muted mt-2">{% translate "The last 30 events on the turnstiles and at the desk. Tap a device to see only its events, tap a line to open the card." %}</p>
+
+    <p class="card-check-error" role="alert" id="recent-events-error"{% if not error %} hidden{% endif %}>{{ error }}</p>
+
+    <div class="recent-devices" id="recent-devices" role="group" aria-label="{% translate 'Devices' %}"></div>
+
+    {{ events|json_script:"recent-events-data" }}
+    <div id="recent-events-card" class="data-table-card tabulator-classic">
+        <div id="recent-events-table" class="tabulator-classic"></div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'vendor/sheetjs/xlsx.full.min.js' %}"></script>
+<script src="{% static 'vendor/tabulator/tabulator.min.js' %}"></script>
+<script src="{% static_v 'js/data-table.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var REFRESH_MS = 5000;
+    var CARD_URL = '{% url "card_check" %}';
+    var ALL = '{% translate "All devices" %}';
+    var events = JSON.parse(document.getElementById('recent-events-data').textContent);
+    var place = '';   // '' = every device
+
+    function esc(text) {
+        var d = document.createElement('div'); d.textContent = text == null ? '' : String(text); return d.innerHTML;
+    }
+    function eventFormatter(cell) {
+        var row = cell.getRow().getData();
+        var kind = row.event === 'deny' ? 'bad' : (row.event === 'pass' && row.way === 'in' ? 'good' : 'plain');
+        var detail = row.detail ? '<span class="recent-event__detail">' + esc(row.detail) + '</span>' : '';
+        return '<span class="recent-event recent-event--' + kind + '">' + esc(row.event_label) + '</span>' + detail;
+    }
+
+    var table = initExcelStyleTable('#recent-events-table', 'recent-events-data', [
+        {title: '{% translate "Time" %}', field: 'when', width: 120},
+        {title: '{% translate "Device" %}', field: 'device', width: 140},
+        {title: '{% translate "Event" %}', field: 'event_label', minWidth: 220, widthGrow: 2, formatter: eventFormatter},
+        {title: '{% translate "Card" %}', field: 'code', width: 130},
+        {title: '{% translate "Holder" %}', field: 'holder', minWidth: 170, widthGrow: 1},
+        {title: '{% translate "Service" %}', field: 'service', minWidth: 180, widthGrow: 1},
+        {title: '{% translate "Visits left" %}', field: 'visits_left', width: 120, hozAlign: 'center'},
+        {title: '{% translate "Trainings left" %}', field: 'trainings_left', width: 140, hozAlign: 'center'},
+    ], {placeholder: '{% translate "No events yet." %}'});
+    attachTableExportToToolbar(table, '#recent-events-card', 'last_events.xlsx', '{% translate "Events" %}');
+
+    table.on('rowClick', function (e, row) {
+        var code = row.getData().code;
+        if (code) window.location = CARD_URL + '?code=' + encodeURIComponent(code);
+    });
+
+    // One tile per device: its newest event. Tapping a tile filters the table.
+    function drawDevices() {
+        var box = document.getElementById('recent-devices');
+        var latest = {}, order = [];
+        events.forEach(function (ev) {
+            if (!(ev.place in latest)) { latest[ev.place] = ev; order.push(ev.place); }
+        });
+        order.sort();
+        var html = '<button type="button" class="recent-device' + (place === '' ? ' is-active' : '') + '" data-place="">' +
+                   '<b>' + esc(ALL) + '</b><span>' + events.length + '</span></button>';
+        order.forEach(function (p) {
+            var ev = latest[p];
+            html += '<button type="button" class="recent-device' + (place === p ? ' is-active' : '') + '" data-place="' + esc(p) + '">' +
+                    '<b>' + esc(p) + '</b><span>' + esc(ev.when.length > 8 ? ev.when : ev.when.slice(0, 5)) + ' · ' + esc(ev.event_label) + '</span>' +
+                    '<span>' + esc(ev.holder || ev.code) + '</span></button>';
+        });
+        box.innerHTML = html;
+    }
+    function applyPlace() {
+        table.clearFilter();
+        if (place) table.addFilter('place', '=', place);
+        drawDevices();
+    }
+    document.getElementById('recent-devices').addEventListener('click', function (e) {
+        var btn = e.target.closest('.recent-device');
+        if (!btn) return;
+        place = btn.dataset.place;
+        applyPlace();
+    });
+    table.on('tableBuilt', applyPlace);
+
+    function refresh() {
+        if (document.hidden) return;
+        fetch('?format=json', {headers: {'Accept': 'application/json'}})
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                var err = document.getElementById('recent-events-error');
+                err.hidden = !data.error;
+                err.textContent = data.error || '';
+                var chip = document.getElementById('recent-events-clock-chip');
+                chip.classList.toggle('desk-reader-chip--ok', !data.error);
+                chip.classList.toggle('desk-reader-chip--down', !!data.error);
+                if (data.error) return;
+                var newest = events.length ? events[0].id : null;
+                events = data.events;
+                if (!events.length || events[0].id !== newest) {
+                    table.replaceData(events).then(applyPlace);
+                }
+                var now = new Date();
+                document.getElementById('recent-events-clock').textContent =
+                    '{% translate "Updated" %} ' + now.toTimeString().slice(0, 8);
+            })
+            .catch(function () {});
+    }
+    setInterval(refresh, REFRESH_MS);
+});
+</script>
+{% endblock %}

@@ -20,6 +20,8 @@ WHATS_NEW = [
     {
         'date': date(2026, 12, 4),
         'points': [
+            _('Last turnstile events: the newest 30 entries, exits and denials on every turnstile and at the '
+              'desk, with the card, the holder and the visits left. Updates by itself; Sales menu or Card check.'),
             _('Pool reports: trainings per trainer, visits per client and per service for any period. '
               'Reports, card "Pool".'),
             _('Storno of a pool card: refund the card line of the receipt as usual and the card is switched off '
