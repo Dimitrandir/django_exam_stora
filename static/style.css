@@ -5137,3 +5137,10 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
 .recent-event--good { color: var(--brand-green-deep); }
 .recent-event--bad { color: var(--danger-color); }
 .recent-event__detail { margin-left: 8px; color: #5b6675; }
+
+.card-extend__note {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.85rem;
+    color: #5b6675;
+}

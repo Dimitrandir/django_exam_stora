@@ -1,8 +1,9 @@
 """What the cashier can do with a card on the Card check screen, besides
 checking an instructor (that one is services.check_instructor):
 
-- Extend: move the end date of the card's current pass (and its instructor
-  right). No money, no receipt.
+- Change period ("Extend"): a new end date for the card's current pass (and
+  its instructor right); on a card nobody has used yet, a new start too (a
+  card loaded from the wrong day). No money, no receipt.
 - Staff entry: take one visit off the pass without the person passing the
   turnstile -- MISTd's own 'dec' event, the same as the old cashier's.
 - Renew: sell the same package again for the next period. That is a normal
@@ -55,6 +56,9 @@ def card_actions(overview, today):
         return None
     ends = max([r['ends'] for r in own if r['ends']], default=None)
     end_day = ends.date() if ends else None
+    starts = min([r['starts'] for r in own if r.get('starts')], default=None)
+    start_day = starts.date() if starts else None
+    unused = all(r['left'] == r['bought'] for r in own)
 
     if pass_['status'] != 'active':
         entry_reason = _('The pass is not valid now.') if pass_['status'] != 'locked' else _(
@@ -97,6 +101,11 @@ def card_actions(overview, today):
         'service': pass_['service'],
         'ends': end_day,
         'ends_iso': end_day.isoformat() if end_day else '',
+        'starts': start_day,
+        'starts_iso': start_day.isoformat() if start_day else '',
+        # The start moves only while nobody has used the card: no entry, no
+        # instructor check, no staff entry.
+        'can_move_start': unused and bool(start_day),
         'min_date': today.isoformat(),
         'entry_reason': str(entry_reason),
         'renew': renew,
@@ -104,11 +113,12 @@ def card_actions(overview, today):
     }
 
 
-def extend_card(code, entity_id, new_to, user, now, client=None):
-    """Moves the end of one MISTd card (pass + its instructor rights) to the
-    end of `new_to`. A coached pass written "locked" stays locked: its sale
-    line gets the new end, and the instructor check keeps opening it day by
-    day until then. Returns the CardChange."""
+def extend_card(code, entity_id, new_to, user, now, client=None, new_from=None):
+    """Changes the period of one MISTd card (pass + its instructor rights):
+    the end moves to the end of `new_to`, and with `new_from` (only on a card
+    nobody has used yet) the start moves to the start of that day. A coached
+    pass written "locked" stays locked: its sale line gets the new dates, and
+    the instructor check keeps opening it day by day. Returns the CardChange."""
     client = client or MistClient()
     code = (code or '').strip().upper()
     entity_id = _int(entity_id)
@@ -128,25 +138,53 @@ def extend_card(code, entity_id, new_to, user, now, client=None):
 
     svc_tags = [t for t in tags if t.get('TagType') == 'svc']
     today_end = _day_end(now.date())
-    end_tl = datetime_to_timelog(_day_end(new_to))
-    old_ends = []
+    rows = {_int(t['ID']): client.get('SaleDocumentRows', t.get('PriceListID')) or {} for t in tags}
+
+    def locked(tag):
+        # Locked (or opened just for today) by the instructor rule.
+        tag_to = timelog_to_datetime(tag.get('ValidTo'))
+        return tag.get('TagType') == 'rfid' and svc_tags and tag_to and tag_to <= today_end
+
+    old_ends, old_starts = [], []
     for tag in tags:
-        row = client.get('SaleDocumentRows', tag.get('PriceListID')) or {}
+        row = rows[_int(tag['ID'])]
         for value in (tag.get('ValidTo'), row.get('ValidTo')):
             if timelog_to_datetime(value):
                 old_ends.append(timelog_to_datetime(value))
-        tag_to = timelog_to_datetime(tag.get('ValidTo'))
-        # Locked (or opened just for today) by the instructor rule: leave it.
-        coached_lock = tag.get('TagType') == 'rfid' and svc_tags and tag_to and tag_to <= today_end
-        if not coached_lock:
-            client.update('AccessTags', tag['ID'], {'ValidTo': end_tl})
-        if row.get('ID'):
-            client.update('SaleDocumentRows', row['ID'], {'ValidTo': end_tl})
-
+        start = timelog_to_datetime(row.get('ValidFrom')) or (
+            None if locked(tag) else timelog_to_datetime(tag.get('ValidFrom')))
+        if start:
+            old_starts.append(start)
     old_to = max(old_ends).date() if old_ends else None
-    CardSale.objects.filter(mist_entity_id=entity_id).update(valid_to=new_to)
+    old_from = min(old_starts).date() if old_starts else None
+
+    move_start = isinstance(new_from, date) and new_from != old_from
+    if move_start:
+        if any((_int(t.get('VisitCount')) or 0) != (_int(t.get('StartCount')) or 0) for t in tags):
+            raise CheckRefused(_('The start can be moved only before the card is used for the first time.'))
+        if new_from < now.date():
+            raise CheckRefused(_('The new start date cannot be in the past.'))
+        if new_to < new_from:
+            raise CheckRefused(_('The end date cannot be before the start date.'))
+
+    end_tl = datetime_to_timelog(_day_end(new_to))
+    start_tl = datetime_to_timelog(datetime.combine(new_from, time.min)) if move_start else None
+    for tag in tags:
+        row = rows[_int(tag['ID'])]
+        if not locked(tag):
+            client.update('AccessTags', tag['ID'], {'ValidTo': end_tl, **({'ValidFrom': start_tl} if start_tl else {})})
+        if row.get('ID'):
+            client.update('SaleDocumentRows', row['ID'], {'ValidTo': end_tl,
+                                                          **({'ValidFrom': start_tl} if start_tl else {})})
+
+    sales = CardSale.objects.filter(mist_entity_id=entity_id)
+    sales.update(valid_to=new_to)
+    if move_start:
+        sales.update(valid_from=new_from)
     return CardChange.objects.create(made_by=user, kind=CardChange.EXTEND, card_code=code, mist_entity_id=entity_id,
-                                     old_valid_to=old_to, new_valid_to=new_to)
+                                     old_valid_to=old_to, new_valid_to=new_to,
+                                     old_valid_from=old_from if move_start else None,
+                                     new_valid_from=new_from if move_start else None)
 
 
 def staff_entry(code, pass_id, user, now, client=None):

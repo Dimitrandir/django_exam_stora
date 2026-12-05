@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -15,7 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .card_actions import card_actions, current_rights, extend_card, staff_entry
 from .mist import TAG_CODE_RE, MistError
-from .models import Trainer
+from .models import CardChange, Trainer
 from .services import (CheckRefused, card_overview, check_instructor, desk_reader_poll, find_cards_by_name,
                        last_tapped_card, name_search_words, recent_events)
 
@@ -83,13 +83,47 @@ def _show_overview(context, overview, now):
     context['actions'] = card_actions(overview, now.date())
     context['main'] = main_pass(overview)
     context['rights_data'] = overview['rights']
-    context['history_data'] = overview['history']
+    context['history_data'] = with_period_changes(overview['history'], overview['code'],
+                                                  (overview['card'] or {}).get('name') or '')
     context['holders_data'] = overview['holders']
     context['live_rights'] = sum(r['status'] in LIVE_STATUSES for r in overview['rights'])
     context['old_rights'] = len(overview['rights']) - context['live_rights']
 
 
 LIVE_STATUSES = ('active', 'locked', 'not_yet')
+
+
+def with_period_changes(history, code, holder):
+    """The card's history with STORA's period changes ("Change period")
+    put in at their time: MISTd itself keeps no event for them.
+    (Staff entries are MISTd 'dec' events, already in the history.)"""
+    zone = ZoneInfo(settings.FISCAL_DEVICE_TIME_ZONE)
+    rows = list(history)
+    for change in CardChange.objects.filter(card_code=code, kind=CardChange.EXTEND).select_related('made_by'):
+        when = change.created_at.astimezone(zone)
+
+        def period(start, end):
+            return ' – '.join(d.strftime('%d.%m.%Y') for d in (start, end) if d)
+
+        if change.new_valid_from:
+            detail = '%s → %s' % (period(change.old_valid_from, change.old_valid_to),
+                                  period(change.new_valid_from, change.new_valid_to))
+        else:
+            detail = '%s → %s' % (period(None, change.old_valid_to), period(None, change.new_valid_to))
+        if change.made_by:
+            detail += ' (%s)' % change.made_by.get_username()
+        rows.append({
+            'id': None, 'date': when.strftime('%d.%m.%Y'), 'time': when.strftime('%H:%M:%S'),
+            'event': 'period', 'event_label': _('Period changed'), 'detail': detail, 'service': '',
+            'holder': holder, 'place': 'STORA',
+        })
+
+    def key(row):
+        try:
+            return datetime.strptime(f"{row['date']} {row['time']}", '%d.%m.%Y %H:%M:%S')
+        except ValueError:
+            return datetime.min
+    return sorted(rows, key=key, reverse=True)
 
 
 def main_pass(overview):
@@ -208,14 +242,24 @@ def card_extend(request):
         messages.error(request, _('Pick the new end date.'))
         return _back_to_card(request, code)
     try:
-        change = extend_card(code, request.POST.get('entity_id'), new_to, request.user, reception_now())
+        new_from = date.fromisoformat(request.POST['new_from']) if request.POST.get('new_from') else None
+    except ValueError:
+        new_from = None
+    try:
+        change = extend_card(code, request.POST.get('entity_id'), new_to, request.user, reception_now(),
+                             new_from=new_from)
     except CheckRefused as exc:
         messages.error(request, str(exc))
     except MistError:
         messages.error(request, _(MIST_DOWN))
     else:
-        messages.success(request, _('Card %(code)s now runs until %(date)s.') % {
-            'code': code, 'date': change.new_valid_to.strftime('%d.%m.%Y')})
+        if change.new_valid_from:
+            messages.success(request, _('Card %(code)s now runs from %(start)s to %(date)s.') % {
+                'code': code, 'start': change.new_valid_from.strftime('%d.%m.%Y'),
+                'date': change.new_valid_to.strftime('%d.%m.%Y')})
+        else:
+            messages.success(request, _('Card %(code)s now runs until %(date)s.') % {
+                'code': code, 'date': change.new_valid_to.strftime('%d.%m.%Y')})
     return _back_to_card(request, code)
 
 

@@ -18,6 +18,13 @@ RECENT_DAYS = 7
 
 WHATS_NEW = [
     {
+        'date': date(2026, 12, 5),
+        'points': [
+            _('Card check: "Extend" is now "Change period" and has a start date too. A card loaded from the wrong '
+              'day can be moved before it is first used, without a storno. The change shows in the card history.'),
+        ],
+    },
+    {
         'date': date(2026, 12, 4),
         'points': [
             _('Last turnstile events: the newest 30 entries, exits and denials on every turnstile and at the '

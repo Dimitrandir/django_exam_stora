@@ -1278,6 +1278,56 @@ class CardActionsTests(TestCase):
         with self.assertRaisesMessage(CheckRefused, 'not on card'):
             extend_card('ABC123', 999, date(2026, 12, 20), self.user, NOW, client=mist)
 
+    def unused_card_tables(self):
+        """A plain pass loaded from tomorrow by mistake, never used."""
+        tables = coached_card_tables()
+        tables['AccessTags'] = [t for t in tables['AccessTags'] if t['TagType'] == 'rfid']
+        tables['AccessTags'][0].update({'VisitCount': 7, 'ValidFrom': TL(datetime(2026, 12, 4)),
+                                        'ValidTo': TL(datetime(2027, 1, 2, 23, 59, 59))})
+        tables['SaleDocumentRows'][0].update({'ValidFrom': TL(datetime(2026, 12, 4)),
+                                              'ValidTo': TL(datetime(2027, 1, 2, 23, 59, 59))})
+        tables['AccessLog'] = []
+        return tables
+
+    def test_change_period_moves_the_start_of_an_unused_card(self):
+        mist = FakeMist(self.unused_card_tables())
+        actions = card_actions(card_overview('ABC123', NOW, client=mist), NOW.date())
+        self.assertEqual((actions['starts_iso'], actions['ends_iso'], actions['can_move_start']),
+                         ('2026-12-04', '2027-01-02', True))
+        change = extend_card('ABC123', 100, date(2027, 1, 1), self.user, NOW, client=mist, new_from=date(2026, 12, 3))
+        tag, row = mist.get('AccessTags', 401), mist.get('SaleDocumentRows', 201)
+        for r in (tag, row):
+            self.assertEqual((r['ValidFrom'], r['ValidTo']), (TL(datetime(2026, 12, 3)), TL(datetime(2027, 1, 1, 23, 59, 59))))
+        self.assertEqual((change.old_valid_from, change.old_valid_to, change.new_valid_from, change.new_valid_to),
+                         (date(2026, 12, 4), date(2027, 1, 2), date(2026, 12, 3), date(2027, 1, 1)))
+        self.assertEqual(card_overview('ABC123', NOW, client=mist)['verdict'], 'ok')   # in today
+
+    def test_change_period_refuses_a_new_start_on_a_used_card(self):
+        mist = FakeMist(coached_card_tables())   # 2 of 7 visits used
+        self.assertFalse(card_actions(card_overview('ABC123', NOW, client=mist), NOW.date())['can_move_start'])
+        with self.assertRaisesMessage(CheckRefused, 'before the card is used'):
+            extend_card('ABC123', 100, date(2027, 1, 1), self.user, NOW, client=mist, new_from=date(2026, 12, 5))
+        mist = FakeMist(self.unused_card_tables())
+        with self.assertRaisesMessage(CheckRefused, 'start date cannot be in the past'):
+            extend_card('ABC123', 100, date(2027, 1, 1), self.user, NOW, client=mist, new_from=date(2026, 12, 1))
+        with self.assertRaisesMessage(CheckRefused, 'before the start'):
+            extend_card('ABC123', 100, date(2026, 12, 4), self.user, NOW, client=mist, new_from=date(2026, 12, 6))
+        self.assertEqual([w for w in mist.writes if w[0] == 'PUT'], [])
+
+    def test_period_change_shows_in_the_card_history(self):
+        self.client.force_login(self.user)
+        mist = FakeMist(self.unused_card_tables())
+        with patch('STORA.access.card_actions.MistClient', return_value=mist), \
+                patch('STORA.access.services.MistClient', return_value=mist), \
+                patch('STORA.access.views.reception_now', return_value=NOW):
+            self.client.post(reverse('card_extend'), {'code': 'ABC123', 'entity_id': '100',
+                                                      'new_from': '2026-12-03', 'new_to': '2027-01-01'})
+            response = self.client.get(reverse('card_check'), {'code': 'ABC123'}, HTTP_ACCEPT_LANGUAGE='en')
+        row, = response.context['history_data']
+        self.assertEqual((row['event'], row['event_label'], row['place']), ('period', 'Period changed', 'STORA'))
+        self.assertIn('04.12.2026 – 02.01.2027 → 03.12.2026 – 01.01.2027', row['detail'])
+        self.assertIn(self.user.username, row['detail'])
+
     def test_views_go_back_to_the_card_in_the_same_window(self):
         self.client.force_login(self.user)
         mist = FakeMist(coached_card_tables())

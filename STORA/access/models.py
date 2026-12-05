@@ -219,8 +219,9 @@ class CardSale(models.Model):
 
 
 class CardChange(models.Model):
-    """A change made to a card from the Card check screen: the end date moved
-    ("Extend") or one visit taken off without passing the turnstile ("Staff
+    """A change made to a card from the Card check screen: the period changed
+    ("Change period": a new end, and on an unused card a new start too) or one
+    visit taken off without passing the turnstile ("Staff
     entry"). MISTd holds the change itself; this is who did it and when."""
     EXTEND = 'extend'
     STAFF_ENTRY = 'staff_entry'
@@ -234,6 +235,9 @@ class CardChange(models.Model):
     mist_entity_id = models.BigIntegerField(_('MISTd card id'), null=True, blank=True)
     old_valid_to = models.DateField(_('old end date'), null=True, blank=True)
     new_valid_to = models.DateField(_('new end date'), null=True, blank=True)
+    # Set only when the start was moved too (a card loaded from the wrong day).
+    old_valid_from = models.DateField(_('old start date'), null=True, blank=True)
+    new_valid_from = models.DateField(_('new start date'), null=True, blank=True)
     visits_left = models.IntegerField(_('visits left after'), null=True, blank=True)
     mist_log_id = models.BigIntegerField(_('MISTd event id'), null=True, blank=True)
 

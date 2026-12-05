@@ -142,7 +142,7 @@
                                     data-renew="{{ actions.renew_json }}">{% translate "Renew" %}</button>
                         {% endif %}
                         <button type="button" class="card-action-btn" id="card-extend-toggle" aria-expanded="false"
-                                aria-controls="card-extend-form">{% translate "Extend" %}</button>
+                                aria-controls="card-extend-form">{% translate "Change period" %}</button>
                         {% if actions.trainers %}
                             <button type="button" class="card-action-btn" id="card-trainer-toggle" aria-expanded="false"
                                     aria-controls="card-trainer-list">{% translate "Add a trainer" %}</button>
@@ -161,10 +161,17 @@
                         <input type="hidden" name="code" value="{{ overview.code }}">
                         <input type="hidden" name="entity_id" value="{{ actions.entity_id }}">
                         {% if embedded %}<input type="hidden" name="embed" value="1">{% endif %}
-                        <label class="card-extend__label" for="card-extend-date">{% translate "New end date" %}</label>
+                        <label class="card-extend__label" for="card-extend-from">{% translate "From" %}</label>
+                        <input type="date" name="new_from" id="card-extend-from" class="card-extend__date"
+                               value="{{ actions.starts_iso }}" data-old="{{ actions.starts_iso }}"
+                               {% if not actions.can_move_start %}disabled{% endif %}>
+                        <label class="card-extend__label" for="card-extend-date">{% translate "To" %}</label>
                         <input type="date" name="new_to" id="card-extend-date" class="card-extend__date" required
                                min="{{ actions.min_date }}" value="{{ actions.ends_iso }}">
                         <button type="submit" class="pill-btn">{% translate "Save" %}</button>
+                        {% if not actions.can_move_start %}
+                            <p class="card-extend__note">{% translate "The start can be moved only before the card is used for the first time." %}</p>
+                        {% endif %}
                     </form>
                     {% if actions.trainers %}
                         <div class="card-trainers" id="card-trainer-list" hidden>
@@ -183,7 +190,7 @@
                     {% translate "Rights" %}<span class="card-tab__count">{% blocktranslate count n=live_rights %}{{ n }} running{% plural %}{{ n }} running{% endblocktranslate %}</span>
                 </button>
                 <button type="button" class="card-tab" role="tab" aria-selected="false" aria-controls="card-history-card" data-tab="history">
-                    {% translate "History" %}<span class="card-tab__count">{{ overview.history|length }}</span>
+                    {% translate "History" %}<span class="card-tab__count">{{ history_data|length }}</span>
                 </button>
                 <button type="button" class="card-tab" role="tab" aria-selected="false" aria-controls="card-holders-card" data-tab="holders">
                     {% translate "Holders" %}<span class="card-tab__count">{{ overview.holders|length }}</span>
@@ -235,6 +242,20 @@ document.getElementById('card-check-code').select();
     if (!toggle) { return; }
     var form = document.getElementById('card-extend-form');
     var dateInput = document.getElementById('card-extend-date');
+    // A new start moves the end by the same days, so the pass keeps its length.
+    var fromInput = document.getElementById('card-extend-from');
+    if (fromInput && !fromInput.disabled) {
+        fromInput.addEventListener('change', function () {
+            var before = fromInput.dataset.old, after = fromInput.value;
+            if (before && after && dateInput.value) {
+                var shift = (Date.parse(after) - Date.parse(before)) / 86400000;
+                var end = new Date(Date.parse(dateInput.value) + shift * 86400000);
+                dateInput.value = end.toISOString().slice(0, 10);
+                dateInput.min = after > dateInput.min ? after : dateInput.min;
+            }
+            fromInput.dataset.old = after;
+        });
+    }
     toggle.addEventListener('click', function () {
         form.hidden = !form.hidden;
         toggle.setAttribute('aria-expanded', form.hidden ? 'false' : 'true');
