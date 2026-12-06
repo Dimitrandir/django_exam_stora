@@ -147,7 +147,16 @@
                             <button type="button" class="card-action-btn" id="card-trainer-toggle" aria-expanded="false"
                                     aria-controls="card-trainer-list">{% translate "Add a trainer" %}</button>
                         {% endif %}
-                        <form method="post" action="{% url 'card_staff_entry' %}" class="card-actions__inline card-actions__side" id="card-staff-entry-form">
+                        {% if actions.can_stop %}
+                        <form method="post" action="{% url 'card_stop' %}" class="card-actions__inline card-actions__side" id="card-stop-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="code" value="{{ overview.code }}">
+                            <input type="hidden" name="entity_id" value="{{ actions.entity_id }}">
+                            {% if embedded %}<input type="hidden" name="embed" value="1">{% endif %}
+                            <button type="submit" class="card-action-btn card-action-btn--quiet card-action-btn--danger">{% translate "Stop the service" %}</button>
+                        </form>
+                        {% endif %}
+                        <form method="post" action="{% url 'card_staff_entry' %}" class="card-actions__inline" id="card-staff-entry-form">
                             {% csrf_token %}
                             <input type="hidden" name="code" value="{{ overview.code }}">
                             <input type="hidden" name="pass_id" value="{{ actions.pass_id }}">
@@ -208,6 +217,12 @@
             {% endif %}
 
             {{ history_data|json_script:"card-history-data" }}
+            <form method="post" action="{% url 'card_undo' %}" id="card-undo-form" hidden>
+                {% csrf_token %}
+                <input type="hidden" name="code" value="{{ overview.code }}">
+                <input type="hidden" name="log_id" value="">
+                {% if embedded %}<input type="hidden" name="embed" value="1">{% endif %}
+            </form>
             <div id="card-history-card" class="data-table-card tabulator-classic card-tab-panel" role="tabpanel" hidden>
                 <div id="card-history-table" class="tabulator-classic"></div>
             </div>
@@ -262,6 +277,12 @@ document.getElementById('card-check-code').select();
         toggle.classList.toggle('is-active', !form.hidden);
         if (!form.hidden) { dateInput.focus(); }
     });
+    var stop = document.getElementById('card-stop-form');
+    if (stop) {
+        stop.addEventListener('submit', function (e) {
+            if (!window.confirm('{% translate "Stop the service on this card? It will not let the card in any more, and no money goes back (for money back, refund the sale). A new pass can then be sold onto the card." %}')) { e.preventDefault(); }
+        });
+    }
     var entry = document.getElementById('card-staff-entry-form');
     entry.addEventListener('submit', function (e) {
         if (!window.confirm('{% translate "Take one visit off this card without passing the turnstile?" %}')) { e.preventDefault(); }
@@ -387,7 +408,35 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function eventFormatter(cell) {
         var row = cell.getData();
-        return '<span class="card-event card-event--' + row.event + '">' + cell.getValue() + '</span>';
+        var el = document.createElement('span');
+        var label = document.createElement('span');
+        label.className = 'card-event card-event--' + row.event + (row.undone ? ' card-event--undone' : '');
+        label.textContent = cell.getValue();
+        el.appendChild(label);
+        if (row.undone) {
+            var note = document.createElement('span');
+            note.className = 'card-event__undone';
+            note.textContent = row.undone;
+            el.appendChild(note);
+        } else if (row.can_undo) {
+            // Today's check or entry: the child did not swim after all.
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'card-undo-btn';
+            btn.textContent = '{% translate "Undo" %}';
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var question = row.event === 'check'
+                    ? '{% translate "Undo this instructor check? The training goes back onto the card and does not count for the trainer." %}'
+                    : '{% translate "Undo this entry? The visit goes back onto the card." %}';
+                if (!window.confirm(question)) { return; }
+                var form = document.getElementById('card-undo-form');
+                form.elements.log_id.value = row.id;
+                form.submit();
+            });
+            el.appendChild(btn);
+        }
+        return el;
     }
 
     var LIVE = ['active', 'locked', 'not_yet'];
@@ -440,7 +489,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var t = initExcelStyleTable('#card-history-table', 'card-history-data', [
                 {title: '{% translate "Date" %}', field: 'date', width: 110},
                 {title: '{% translate "Time" %}', field: 'time', width: 95},
-                {title: '{% translate "Event" %}', field: 'event_label', width: 190, formatter: eventFormatter},
+                {title: '{% translate "Event" %}', field: 'event_label', width: 240, formatter: eventFormatter},
                 {title: '{% translate "Details" %}', field: 'detail', minWidth: 160, widthGrow: 2},
                 {title: '{% translate "Service" %}', field: 'service', minWidth: 160, widthGrow: 2},
                 {title: '{% translate "Holder" %}', field: 'holder', minWidth: 150, widthGrow: 1, formatter: nameOrNone},

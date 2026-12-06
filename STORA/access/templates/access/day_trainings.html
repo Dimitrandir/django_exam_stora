@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% load static cache_bust i18n %}
+
+{% block title %}STORA - {% translate "Trainings of the day" %}{% endblock %}
+
+{% block main_class %}main-wide{% endblock %}
+{% block container_class %}container-fluid{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/tabulator/tabulator_bootstrap5.min.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="card-check day-trainings">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h1 class="mb-0">{% translate "Trainings of the day" %}</h1>
+        <a href="{% url 'card_check' %}" class="pill-btn pill-btn--outline">{% translate "Card check" %}</a>
+    </div>
+    <p class="text-muted mt-2">{% translate "Read the list through with the trainer's own one. Tap a trainer to see only theirs, tap a line to open the card." %}</p>
+
+    <form method="get" class="report-page__filter-form mb-3">
+        <div class="report-page__filter-field">
+            <label for="day-trainings-date">{% translate "Date" %}</label>
+            <input type="date" name="date" id="day-trainings-date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}">
+        </div>
+        <button type="submit" class="report-page__filter-submit">{% translate "Show" %}</button>
+    </form>
+
+    {% if error %}
+        <p class="card-check-error" role="alert">{{ error }}</p>
+    {% elif report %}
+        {% if report.hints %}
+            <section class="day-hints" aria-label="{% translate 'Worth a look' %}">
+                <h2 class="day-hints__title">{% translate "Worth a look" %}</h2>
+                {% for h in report.hints %}
+                    <a class="day-hint day-hint--{{ h.kind }}" href="{% url 'card_check' %}?code={{ h.code|urlencode }}">
+                        <b>{% if h.kind == 'missed' %}{% translate "Maybe a check is missing" %}{% else %}{% translate "Checked, did not come in" %}{% endif %}</b>
+                        <span>{{ h.holder|default:h.code }} · {{ h.code }}{% if h.service %} · {{ h.service }}{% endif %}</span>
+                        <span>{% blocktranslate with entries=h.entries checks=h.checks %}came in {{ entries }} times, trainer checked {{ checks }} times{% endblocktranslate %}</span>
+                    </a>
+                {% endfor %}
+            </section>
+        {% endif %}
+
+        <div class="recent-devices" id="day-trainers" role="group" aria-label="{% translate 'Trainers' %}">
+            <button type="button" class="recent-device is-active" data-trainer="">
+                <b>{% translate "All trainers" %}</b><span>{{ report.checks|length }} {% translate "trainings" %}</span>
+            </button>
+            {% for t in report.trainers %}
+                <button type="button" class="recent-device" data-trainer="{{ t.trainer }}">
+                    <b>{{ t.trainer }}</b><span>{{ t.count }} {% translate "trainings" %}</span>
+                </button>
+            {% endfor %}
+        </div>
+
+        {{ report.checks|json_script:"day-trainings-data" }}
+        <div id="day-trainings-card" class="data-table-card tabulator-classic">
+            <div id="day-trainings-table" class="tabulator-classic"></div>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_js %}
+{% if report %}
+<script src="{% static 'vendor/sheetjs/xlsx.full.min.js' %}"></script>
+<script src="{% static 'vendor/tabulator/tabulator.min.js' %}"></script>
+<script src="{% static_v 'js/data-table.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var CARD_URL = '{% url "card_check" %}';
+    var table = initExcelStyleTable('#day-trainings-table', 'day-trainings-data', [
+        {title: '#', formatter: 'rownum', width: 60, hozAlign: 'right', headerSort: false},
+        {title: '{% translate "Time" %}', field: 'time', width: 90},
+        {title: '{% translate "Holder" %}', field: 'holder', minWidth: 200, widthGrow: 2,
+         formatter: function (cell) { return cell.getValue() || '{% translate "No name" %}'; }},
+        {title: '{% translate "Card" %}', field: 'code', width: 130},
+        {title: '{% translate "Service" %}', field: 'service', minWidth: 180, widthGrow: 1},
+        {title: '{% translate "Trainer" %}', field: 'trainer', minWidth: 160, widthGrow: 1},
+    ], {placeholder: '{% translate "No trainings on this day." %}'});
+    attachTableExportToToolbar(table, '#day-trainings-card', 'trainings_{{ day|date:"Y-m-d" }}.xlsx', '{% translate "Trainings" %}');
+    table.on('rowClick', function (e, row) {
+        window.location = CARD_URL + '?code=' + encodeURIComponent(row.getData().code);
+    });
+    var box = document.getElementById('day-trainers');
+    box.addEventListener('click', function (e) {
+        var btn = e.target.closest('.recent-device');
+        if (!btn) return;
+        box.querySelectorAll('.recent-device').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+        table.clearFilter();
+        if (btn.dataset.trainer) table.addFilter('trainer', '=', btn.dataset.trainer);
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

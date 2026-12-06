@@ -59,6 +59,19 @@ class CardLine:
         return self.price - self.trainer_price
 
 
+def refuse_if_card_is_taken(client, line, now):
+    """A new pass must not be written over a pass that still runs on the
+    same card for the same days: the old one is stopped (or refunded) from
+    Card check first. A renewal that starts after the old pass ends is fine."""
+    from .card_actions import live_rights_on_card
+    clash = [(name, end) for name, end in live_rights_on_card(line.code, now, client) if end >= line.valid_from]
+    if clash:
+        name, end = max(clash, key=lambda c: c[1])
+        raise CardSaleError(_('Card %(code)s still has a running service (%(service)s, until %(date)s). Stop it '
+                              'on Card check first (or refund it), then sell the new one.')
+                            % {'code': line.code, 'service': name or '?', 'date': end.strftime('%d.%m.%Y')})
+
+
 def default_period(package, today):
     """(from, to) for a package sold today: the day itself for a one-day
     package, otherwise `days` calendar days counting today (35 -> +34)."""
@@ -230,6 +243,8 @@ def sell_cards(lines, user, now, sale=None, client=None):
             if line.package.instructor_service_id is None:
                 raise CardSaleError(_('%(package)s has no instructor service set up in STORA.')
                                     % {'package': line.package.name})
+        for line in passes:
+            refuse_if_card_is_taken(client, line, now)
         written, new_entities = [], {}
         for line in passes:
             ids = write_pass(client, line, now)

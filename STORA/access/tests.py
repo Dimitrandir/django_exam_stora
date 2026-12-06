@@ -1388,3 +1388,136 @@ class RecentEventsTests(TestCase):
             mist.return_value.query.side_effect = MistError('down')
             data = self.client.get(reverse('recent_events'), {'format': 'json'}, HTTP_ACCEPT_LANGUAGE='en').json()
         self.assertIn('is not answering', data['error'])
+
+
+from .card_actions import stop_pass, undo_event  # noqa: E402
+from .models import CardChange, EventUndo  # noqa: E402
+
+
+class UndoEventTests(TestCase):
+    """Undo of today's instructor check / entry (the child did not swim)."""
+
+    def setUp(self):
+        self.enterContext(translation.override('en'))
+        self.user = User.objects.create_user(username='undo-desk', password='pass12345', role=User.CASHIER)
+
+    def test_undo_a_check_gives_the_training_back_and_locks_the_pass_again(self):
+        simo = Trainer.objects.create(code='0005', name='Симо Иванов')
+        service = InstructorService.objects.create(mist_price_list_id=59036726, name='Инструктор 07')
+        service.trainers.add(simo)
+        mist = FakeMist(locked_card_tables())
+        check = check_instructor('ABC123', 402, simo, self.user, NOW, client=mist)
+        self.assertEqual(mist.get('AccessTags', 401)['ValidTo'], TL(datetime(2026, 12, 3, 23, 59, 59)))   # open today
+        undo = undo_event('ABC123', check.mist_log_id, self.user, NOW, client=mist)
+        svc, rfid = mist.get('AccessTags', 402), mist.get('AccessTags', 401)
+        self.assertEqual((svc['VisitCount'], svc['CirRem']), (7, 0))
+        self.assertEqual(rfid['ValidTo'], TL(datetime(2026, 12, 2, 23, 59, 59)))   # locked again
+        self.assertTrue(undo.relocked)
+        self.assertEqual((undo.event, undo.mist_tag_id, undo.made_by), (EventUndo.CHECK, 402, self.user))
+        with self.assertRaisesMessage(CheckRefused, 'already undone'):
+            undo_event('ABC123', check.mist_log_id, self.user, NOW, client=mist)
+
+    def test_a_second_check_keeps_the_pass_open(self):
+        simo = Trainer.objects.create(code='0005', name='Симо Иванов')
+        service = InstructorService.objects.create(mist_price_list_id=59036726, name='Инструктор 07')
+        service.trainers.add(simo)
+        mist = FakeMist(locked_card_tables())
+        first = check_instructor('ABC123', 402, simo, self.user, NOW, client=mist)
+        check_instructor('ABC123', 402, simo, self.user, NOW, client=mist)   # two children
+        undo = undo_event('ABC123', first.mist_log_id, self.user, NOW, client=mist)
+        self.assertFalse(undo.relocked)
+        self.assertEqual(mist.get('AccessTags', 401)['ValidTo'], TL(datetime(2026, 12, 3, 23, 59, 59)))
+        self.assertEqual(mist.get('AccessTags', 402)['VisitCount'], 6)
+
+    def test_undo_an_entry_gives_the_visit_back(self):
+        mist = FakeMist(coached_card_tables())
+        undo = undo_event('ABC123', 504, self.user, NOW, client=mist)
+        rfid = mist.get('AccessTags', 401)
+        self.assertEqual((rfid['VisitCount'], rfid['CirRem']), (6, 1))
+        self.assertEqual(undo.event, EventUndo.ENTRY)
+
+    def test_refused_for_exits_other_days_and_other_cards(self):
+        mist = FakeMist(coached_card_tables())
+        with self.assertRaisesMessage(CheckRefused, 'Only an instructor check or an entry'):
+            undo_event('ABC123', 505, self.user, NOW, client=mist)   # an exit
+        with self.assertRaisesMessage(CheckRefused, "Only today's events"):
+            undo_event('ABC123', 504, self.user, NOW + timedelta(days=1), client=mist)
+        with self.assertRaisesMessage(CheckRefused, 'not on card'):
+            undo_event('FFEE11', 504, self.user, NOW, client=mist)
+        self.assertEqual([w for w in mist.writes if w[0] == 'PUT'], [])
+
+    def test_history_offers_undo_and_shows_who_undid(self):
+        self.client.force_login(self.user)
+        mist = FakeMist(coached_card_tables())
+        with patch('STORA.access.card_actions.MistClient', return_value=mist), \
+                patch('STORA.access.services.MistClient', return_value=mist), \
+                patch('STORA.access.views.reception_now', return_value=NOW):
+            response = self.client.get(reverse('card_check'), {'code': 'ABC123'}, HTTP_ACCEPT_LANGUAGE='en')
+            rows = {r['id']: r for r in response.context['history_data']}
+            self.assertEqual([i for i, r in rows.items() if r['can_undo']], [504, 502])   # entry and check, no exit
+            self.client.post(reverse('card_undo'), {'code': 'ABC123', 'log_id': '504'})
+            response = self.client.get(reverse('card_check'), {'code': 'ABC123'}, HTTP_ACCEPT_LANGUAGE='en')
+        row = next(r for r in response.context['history_data'] if r['id'] == 504)
+        self.assertFalse(row['can_undo'])
+        self.assertIn('Undone by undo-desk', row['undone'])
+
+    def test_reports_leave_undone_events_out(self):
+        from .reports import day_trainings, visits_report
+        tables = VisitsReportTests().tables()
+        r = day_trainings(date(2026, 12, 3), client=FakeMist(tables))
+        self.assertEqual([(c['trainer'], c['code']) for c in r['checks']], [('Симо Иванов', 'ABC123')])
+        self.assertEqual(r['trainers'], [{'trainer': 'Симо Иванов', 'count': 1}])
+        # In twice (turnstile + staff entry), checked once: a check may be missing.
+        self.assertEqual([(h['kind'], h['code'], h['entries'], h['checks']) for h in r['hints']],
+                         [('missed', 'ABC123', 2, 1)])
+        EventUndo.objects.create(card_code='ABC123', event=EventUndo.ENTRY, mist_log_id=504)
+        self.assertEqual(day_trainings(date(2026, 12, 3), client=FakeMist(tables))['hints'], [])
+        EventUndo.objects.create(card_code='ABC123', event=EventUndo.CHECK, mist_log_id=502)
+        report = visits_report(date(2026, 12, 3), date(2026, 12, 4), client=FakeMist(tables))
+        self.assertEqual(report['trainers'], [])
+
+    def test_day_trainings_view(self):
+        self.client.force_login(self.user)
+        with patch('STORA.access.reports.MistClient', return_value=FakeMist(VisitsReportTests().tables())):
+            response = self.client.get(reverse('day_trainings'), {'date': '2026-12-03'}, HTTP_ACCEPT_LANGUAGE='en')
+        self.assertContains(response, 'Maybe a check is missing')
+        self.assertEqual(len(response.context['report']['checks']), 1)
+
+
+class StopPassTests(TestCase):
+    def setUp(self):
+        self.enterContext(translation.override('en'))
+        self.group, self.single, self.service = make_packages()
+        self.user = User.objects.create_user(username='stop-desk', password='pass12345', role=User.CASHIER)
+
+    def test_a_running_pass_blocks_a_new_sale_until_stopped(self):
+        mist = WritableMist(coached_card_tables())   # pass 401 runs today, instructor right to 01.01.2027
+        line = CardLine(self.group, 'ABC123', 'Ива', date(2026, 12, 3), date(2027, 1, 6), Decimal('90'))
+        with self.assertRaisesMessage(CardSaleError, 'still has a running service (Инструктор 07, until 01.01.2027)'):
+            sell_cards([line], self.user, NOW, client=mist)
+        # A renewal starting after it ends is fine.
+        later = CardLine(self.group, 'ABC123', 'Ива', date(2027, 1, 2), date(2027, 2, 5), Decimal('90'))
+        sell_cards([later], self.user, NOW, client=WritableMist(coached_card_tables()))
+
+        change = stop_pass('ABC123', 100, self.user, NOW, client=mist)
+        yesterday_end = TL(datetime(2026, 12, 2, 23, 59, 59))
+        self.assertEqual([mist.get('AccessTags', i)['ValidTo'] for i in (401, 402)], [yesterday_end, yesterday_end])
+        self.assertEqual(mist.get('PassingEntities', 100)['EntInvalid'], 1)
+        self.assertEqual((change.kind, change.old_valid_to), (CardChange.STOP, date(2027, 1, 1)))
+        sell_cards([line], self.user, NOW, client=mist)   # now it goes through
+        o = card_overview('ABC123', NOW, client=mist)
+        self.assertTrue(any(r['status'] == 'cancelled' for r in o['rights']))
+
+    def test_stop_view_and_history(self):
+        self.client.force_login(self.user)
+        mist = WritableMist(coached_card_tables())
+        with patch('STORA.access.card_actions.MistClient', return_value=mist), \
+                patch('STORA.access.services.MistClient', return_value=mist), \
+                patch('STORA.access.views.reception_now', return_value=NOW):
+            page = self.client.get(reverse('card_check'), {'code': 'ABC123'}, HTTP_ACCEPT_LANGUAGE='en')
+            self.assertTrue(page.context['actions']['can_stop'])
+            self.client.post(reverse('card_stop'), {'code': 'ABC123', 'entity_id': '100'})
+            page = self.client.get(reverse('card_check'), {'code': 'ABC123'}, HTTP_ACCEPT_LANGUAGE='en')
+        stopped = [r for r in page.context['history_data'] if r['event'] == 'stop']
+        self.assertEqual(len(stopped), 1)
+        self.assertIn('was until 01.01.2027', stopped[0]['detail'])

@@ -274,6 +274,8 @@ def card_overview(code, now, client=None):
             # the right the event used.
             'holder': holder,
             'place': place_label(log.get('NodeName')),
+            'way': 'out' if _int(log.get('PassingDir')) == 1 else 'in',
+            'day': when.date().isoformat() if when else '',
         })
 
     card = None
@@ -652,9 +654,13 @@ def recent_events(limit=RECENT_EVENTS, now=None, client=None):
     def left_text(tag):
         return f"{_int(tag.get('VisitCount')) or 0} / {_int(tag.get('StartCount')) or 0}" if tag else ''
 
+    from .models import undone_log_ids
+    undone = undone_log_ids([l.get('ID') for l in logs])
     events = []
     for log in logs:
         label, detail = describe_event(log)
+        if _int(log.get('ID')) in undone:
+            detail = ' '.join(x for x in (detail, str(_('(undone)'))) if x)
         code = (log.get('TagCode') or '').upper()
         when = timelog_to_datetime(log.get('EventTime'))
         tag = tag_by_sale_row.get(f"{code}:{_int(log.get('Destination'))}")

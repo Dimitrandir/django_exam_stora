@@ -13,9 +13,9 @@ from django.utils.translation import gettext as _, gettext_noop
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST
 
-from .card_actions import card_actions, current_rights, extend_card, staff_entry
+from .card_actions import card_actions, current_rights, extend_card, staff_entry, stop_pass, undo_event
 from .mist import TAG_CODE_RE, MistError
-from .models import CardChange, Trainer
+from .models import CardChange, EventUndo, Trainer
 from .services import (CheckRefused, card_overview, check_instructor, desk_reader_poll, find_cards_by_name,
                        last_tapped_card, name_search_words, recent_events)
 
@@ -84,7 +84,7 @@ def _show_overview(context, overview, now):
     context['main'] = main_pass(overview)
     context['rights_data'] = overview['rights']
     context['history_data'] = with_period_changes(overview['history'], overview['code'],
-                                                  (overview['card'] or {}).get('name') or '')
+                                                  (overview['card'] or {}).get('name') or '', now.date())
     context['holders_data'] = overview['holders']
     context['live_rights'] = sum(r['status'] in LIVE_STATUSES for r in overview['rights'])
     context['old_rights'] = len(overview['rights']) - context['live_rights']
@@ -93,29 +93,50 @@ def _show_overview(context, overview, now):
 LIVE_STATUSES = ('active', 'locked', 'not_yet')
 
 
-def with_period_changes(history, code, holder):
-    """The card's history with STORA's period changes ("Change period")
-    put in at their time: MISTd itself keeps no event for them.
-    (Staff entries are MISTd 'dec' events, already in the history.)"""
+def with_period_changes(history, code, holder, today=None):
+    """The card's history with what STORA did to the card and MISTd keeps
+    no event for: period changes and stopped services, put in at their time;
+    undone checks and entries marked; today's checks and entries offer
+    "Undo". (Staff entries are MISTd 'dec' events, already in the history.)"""
     zone = ZoneInfo(settings.FISCAL_DEVICE_TIME_ZONE)
-    rows = list(history)
-    for change in CardChange.objects.filter(card_code=code, kind=CardChange.EXTEND).select_related('made_by'):
+    rows = [dict(r) for r in history]
+    undos = {u.mist_log_id: u for u in EventUndo.objects.filter(
+        mist_log_id__in=[r['id'] for r in rows if r.get('id')]).select_related('made_by')}
+    for row in rows:
+        undo = undos.get(row.get('id'))
+        row['undone'] = ''
+        if undo:
+            row['undone'] = _('Undone by %(user)s at %(time)s') % {
+                'user': undo.made_by.get_username() if undo.made_by else '?',
+                'time': undo.created_at.astimezone(zone).strftime('%d.%m %H:%M')}
+        row['can_undo'] = bool(
+            today and not undo and row.get('id') and row.get('day') == today.isoformat()
+            and (row.get('event') == 'check' or (row.get('event') == 'pass' and row.get('way') == 'in'
+                                                 and row.get('place') != str(_('Desk')))))
+
+    def period(start, end):
+        return ' – '.join(d.strftime('%d.%m.%Y') for d in (start, end) if d)
+
+    for change in CardChange.objects.filter(card_code=code, kind__in=(CardChange.EXTEND, CardChange.STOP)) \
+            .select_related('made_by'):
         when = change.created_at.astimezone(zone)
-
-        def period(start, end):
-            return ' – '.join(d.strftime('%d.%m.%Y') for d in (start, end) if d)
-
-        if change.new_valid_from:
+        if change.kind == CardChange.STOP:
+            label = _('Service stopped')
+            detail = _('was until %(date)s') % {'date': change.old_valid_to.strftime('%d.%m.%Y')} \
+                if change.old_valid_to else ''
+        elif change.new_valid_from:
+            label = _('Period changed')
             detail = '%s → %s' % (period(change.old_valid_from, change.old_valid_to),
                                   period(change.new_valid_from, change.new_valid_to))
         else:
+            label = _('Period changed')
             detail = '%s → %s' % (period(None, change.old_valid_to), period(None, change.new_valid_to))
         if change.made_by:
             detail += ' (%s)' % change.made_by.get_username()
         rows.append({
             'id': None, 'date': when.strftime('%d.%m.%Y'), 'time': when.strftime('%H:%M:%S'),
-            'event': 'period', 'event_label': _('Period changed'), 'detail': detail, 'service': '',
-            'holder': holder, 'place': 'STORA',
+            'event': 'stop' if change.kind == CardChange.STOP else 'period', 'event_label': label,
+            'detail': detail, 'service': '', 'holder': holder, 'place': 'STORA', 'undone': '', 'can_undo': False,
         })
 
     def key(row):
@@ -218,8 +239,8 @@ def card_brief(request):
         return JsonResponse({'error': _(MIST_DOWN)}, status=503)
     card = overview['card'] or {}
     active = [{'service': r['service'], 'kind': str(r['kind_label']), 'valid_to': r['valid_to'], 'left': r['left'],
-               'status': r['status']}
-              for r in overview['rights'] if r['status'] in ('active', 'locked', 'not_yet')]
+               'status': r['status'], 'ends': r['ends'].date().isoformat() if r['ends'] else ''}
+              for r in overview['rights'] if r['status'] in ('active', 'locked', 'not_yet') and r['left'] > 0]
     return JsonResponse({'code': overview['code'], 'name': card.get('name') or '', 'active': active})
 
 
@@ -318,3 +339,63 @@ def recent_events_view(request):
     if request.GET.get('format') == 'json':
         return JsonResponse({'events': events, 'error': error})
     return render(request, 'access/recent_events.html', {'events': events, 'error': error})
+
+
+@login_required
+@permission_required('sales.add_saleattributes', raise_exception=True)
+@require_POST
+def card_undo(request):
+    """"Undo": today's instructor check or entry taken back."""
+    code = (request.POST.get('code') or '').strip().upper()
+    try:
+        undo = undo_event(code, int(request.POST.get('log_id') or 0), request.user, reception_now())
+    except (TypeError, ValueError):
+        messages.error(request, _('The request was not complete. Scan the card again.'))
+    except CheckRefused as exc:
+        messages.error(request, str(exc))
+    except MistError:
+        messages.error(request, _(MIST_DOWN))
+    else:
+        if undo.event == EventUndo.CHECK:
+            messages.success(request, _('The training is undone: it is back on the card and does not count for '
+                                        'the trainer.') + (' ' + _('The pass is locked again.') if undo.relocked else ''))
+        else:
+            messages.success(request, _('The entry is undone: the visit is back on the card.'))
+    return _back_to_card(request, code)
+
+
+@login_required
+@permission_required('sales.add_saleattributes', raise_exception=True)
+@require_POST
+def card_stop(request):
+    """"Stop the service": the current pass off, no money back."""
+    code = (request.POST.get('code') or '').strip().upper()
+    try:
+        stop_pass(code, request.POST.get('entity_id'), request.user, reception_now())
+    except CheckRefused as exc:
+        messages.error(request, str(exc))
+    except MistError:
+        messages.error(request, _(MIST_DOWN))
+    else:
+        messages.success(request, _('The service on card %(code)s is stopped. A new one can be sold onto it now.')
+                         % {'code': code})
+    return _back_to_card(request, code)
+
+
+@login_required
+@permission_required('sales.add_saleattributes', raise_exception=True)
+def day_trainings_view(request):
+    """Trainings of the day: the list to read through with a trainer at the
+    end of the day, with hints where a check may be missing."""
+    from .reports import day_trainings
+    today = reception_now().date()
+    try:
+        day = date.fromisoformat(request.GET.get('date') or '')
+    except ValueError:
+        day = today
+    context = {'day': day, 'today': today, 'report': None, 'error': None}
+    try:
+        context['report'] = day_trainings(day)
+    except MistError:
+        context['error'] = _(MIST_DOWN)
+    return render(request, 'access/day_trainings.html', context)

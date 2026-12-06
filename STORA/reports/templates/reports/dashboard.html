@@ -73,6 +73,7 @@
             <h3>{% translate "Pool" %}</h3>
             <ul class="reports-dashboard__links">
                 <li><a href="{% url 'visits_report' %}?start_date={{ start_date|date:'Y-m-d' }}&amp;end_date={{ end_date|date:'Y-m-d' }}">{% translate "Visits: trainers, clients, services" %}</a></li>
+                <li><a href="{% url 'day_trainings' %}?date={{ end_date|date:'Y-m-d' }}">{% translate "Trainings of the day" %}</a></li>
             </ul>
         </section>
         {% endif %}

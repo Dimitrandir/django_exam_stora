@@ -18,6 +18,18 @@ RECENT_DAYS = 7
 
 WHATS_NEW = [
     {
+        'date': date(2026, 12, 6),
+        'points': [
+            _('Card check: today\'s instructor check or entry can be undone from the History tab (the child did '
+              'not swim after all). The training or visit goes back onto the card and does not count for the '
+              'trainer.'),
+            _('Trainings of the day: the list to read through with a trainer at the end of the day, per trainer, '
+              'with hints where a check may be missing (two children on one card). Sales menu.'),
+            _('A new pass can no longer be sold over a pass that still runs on the card. Stop the old one on Card '
+              'check first ("Stop the service"), or refund it. A renewal after it ends is fine.'),
+        ],
+    },
+    {
         'date': date(2026, 12, 5),
         'points': [
             _('Card check: "Extend" is now "Change period" and has a start date too. A card loaded from the wrong '

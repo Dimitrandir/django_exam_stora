@@ -225,7 +225,8 @@ class CardChange(models.Model):
     entry"). MISTd holds the change itself; this is who did it and when."""
     EXTEND = 'extend'
     STAFF_ENTRY = 'staff_entry'
-    KIND_CHOICES = [(EXTEND, _('Extend')), (STAFF_ENTRY, _('Staff entry'))]
+    STOP = 'stop'
+    KIND_CHOICES = [(EXTEND, _('Extend')), (STAFF_ENTRY, _('Staff entry')), (STOP, _('Service stopped'))]
 
     created_at = models.DateTimeField(_('time'), auto_now_add=True)
     made_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
@@ -248,3 +249,39 @@ class CardChange(models.Model):
 
     def __str__(self):
         return f'{self.card_code} {self.get_kind_display()} {self.created_at:%d.%m.%Y %H:%M}'
+
+
+class EventUndo(models.Model):
+    """An instructor check or a turnstile entry taken back the same day (the
+    child did not swim after all): the training or the visit went back onto
+    the card in MISTd, and STORA's reports leave the event out. MISTd keeps
+    the event itself; this row is what marks it undone, and who did it."""
+    CHECK = 'check'
+    ENTRY = 'pass'
+    EVENT_CHOICES = [(CHECK, _('Instructor check')), (ENTRY, _('Entry'))]
+
+    created_at = models.DateTimeField(_('time'), auto_now_add=True)
+    made_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                related_name='event_undos', verbose_name=_('made by'))
+    card_code = models.CharField(_('card'), max_length=24, db_index=True)
+    event = models.CharField(_('event'), max_length=10, choices=EVENT_CHOICES)
+    mist_log_id = models.BigIntegerField(_('MISTd event id'), unique=True)
+    mist_tag_id = models.BigIntegerField(_('MISTd right id'), null=True, blank=True)
+    # The pass a check had opened for the day was locked again.
+    relocked = models.BooleanField(_('pass locked again'), default=False)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = _('undone event')
+        verbose_name_plural = _('undone events')
+
+    def __str__(self):
+        return f'{self.card_code} {self.get_event_display()} {self.mist_log_id}'
+
+
+def undone_log_ids(log_ids):
+    """The MISTd AccessLog ids among `log_ids` that were undone in STORA."""
+    ids = [int(i) for i in log_ids if i]
+    if not ids:
+        return set()
+    return set(EventUndo.objects.filter(mist_log_id__in=ids).values_list('mist_log_id', flat=True))

@@ -864,7 +864,7 @@
             const readerUrl = '{% url "desk_reader_card" %}';
             const briefUrl = '{% url "card_brief" %}';
             const codeRe = /^[0-9A-Fa-f]{4,24}$/;
-            let current = null, onDone = null, pollTimer = null, lastTapId = null, briefFor = '';
+            let current = null, onDone = null, pollTimer = null, lastTapId = null, briefFor = '', briefActive = [];
 
             function showError(text) { errorBox.textContent = text || ''; errorBox.hidden = !text; }
             function setPeriod(kind) {
@@ -895,12 +895,14 @@
                 const code = codeInput.value.trim().toUpperCase();
                 if (!codeRe.test(code) || code === briefFor) return;
                 briefFor = code;
+                briefActive = [];
                 info.hidden = false;
                 info.className = 'card-line-info';
                 info.textContent = '{% translate "Checking the card..." %}';
                 fetch(briefUrl + '?code=' + encodeURIComponent(code), {cache: 'no-store'})
                     .then((r) => r.json()).then((res) => {
                         if (briefFor !== code) return;
+                        briefActive = res.active || [];
                         if (res.error) { info.textContent = res.error; info.className = 'card-line-info card-line-info--warn'; return; }
                         if (res.name && !nameInput.value) nameInput.value = res.name;
                         if (!res.active.length) {
@@ -943,6 +945,16 @@
                 if (current.card.needs_name && !name) { showError('{% translate "This package needs the name of the card holder." %}'); nameInput.focus(); return; }
                 if (!fromInput.value || !toInput.value || toInput.value < fromInput.value) { showError('{% translate "Check the period." %}'); return; }
                 if (toInput.value < receptionToday) { showError('{% translate "The period is already over." %}'); return; }
+                // A new pass must not overwrite a pass that still runs on the card
+                // (a renewal starting after it ends is fine). The server checks it too.
+                if (current.card.kind === 'pass' && briefFor === code) {
+                    const clash = briefActive.filter((a) => a.ends && a.ends >= fromInput.value);
+                    if (clash.length) {
+                        showError('{% translate "This card still has a running service. Stop it on Card check first (or refund it), or start the new one after it ends:" %} ' +
+                                  clash.map((a) => (a.service || a.kind) + ' ({% translate "to" %} ' + a.valid_to + ')').join('; '));
+                        return;
+                    }
+                }
                 const done = onDone;
                 bootstrap.Modal.getOrCreateInstance(modalEl).hide();
                 const card = {code: code, name: name, from: fromInput.value, to: toInput.value};
@@ -953,7 +965,7 @@
             // `preset` (Renew from Card check): the same card, name and the
             // next period are filled in; the cashier only confirms.
             return function (product, callback, preset) {
-                current = product; onDone = callback; briefFor = ''; lastTapId = null;
+                current = product; onDone = callback; briefFor = ''; briefActive = []; lastTapId = null;
                 title.textContent = product.name;
                 codeInput.value = ''; nameInput.value = '';
                 nameLabel.textContent = product.card.needs_name ? '{% translate "Name" %} *' : '{% translate "Name (optional)" %}';

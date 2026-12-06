@@ -9,6 +9,10 @@ checking an instructor (that one is services.check_instructor):
 - Renew: sell the same package again for the next period. That is a normal
   sale at the register (STORA.access.cards), so here only the offer is built:
   which package, which card, from when.
+- Undo: take back today's instructor check or turnstile entry (the child did
+  not swim after all) -- the training / visit goes back onto the card.
+- Stop the service: switch the current pass off without a refund, so a new
+  one can be sold onto the card (a storno does the same with money back).
 - Add a trainer: the same hand-over to the register, with an instructor
   service package onto a card whose pass runs now (written next to the
   pass, see cards.write_service).
@@ -24,7 +28,7 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 
 from .mist import MistClient, datetime_to_timelog, timelog_to_datetime
-from .models import AccessPackage, CardChange, CardSale
+from .models import AccessPackage, CardChange, CardSale, EventUndo, InstructorCheck
 from .services import CheckRefused, _int, daily_left, is_locked_pass, refunded_tag_ids, tag_status
 
 LIVE = ('active', 'locked', 'not_yet')
@@ -106,6 +110,9 @@ def card_actions(overview, today):
         # The start moves only while nobody has used the card: no entry, no
         # instructor check, no staff entry.
         'can_move_start': unused and bool(start_day),
+        # A running (or not yet started / waiting) pass can be stopped, so a
+        # new one can be sold onto the card.
+        'can_stop': pass_['status'] in LIVE,
         'min_date': today.isoformat(),
         'entry_reason': str(entry_reason),
         'renew': renew,
@@ -227,3 +234,132 @@ def staff_entry(code, pass_id, user, now, client=None):
     return CardChange.objects.create(made_by=user, kind=CardChange.STAFF_ENTRY, card_code=code,
                                      mist_entity_id=_int(tag.get('PassingEntity')), visits_left=left - 1,
                                      mist_log_id=log_id)
+
+
+def _day_start(day):
+    return datetime.combine(day, time.min)
+
+
+def undo_event(code, log_id, user, now, client=None):
+    """Takes back one of today's instructor checks or turnstile entries:
+    the training (or the visit, and today's entry) goes back onto the right
+    the event used, and the event is marked undone so the reports leave it
+    out. A check that opened a coached pass for the day locks the pass again
+    when no other check of today keeps it open. Returns the EventUndo."""
+    client = client or MistClient()
+    code = (code or '').strip().upper()
+    log = client.get('AccessLog', log_id)
+    if not log or (log.get('TagCode') or '').upper() != code:
+        raise CheckRefused(_('This event is not on card %(code)s.') % {'code': code})
+    what = log.get('EventWhat')
+    is_entry = what == 'pass' and not _int(log.get('PassingDir')) and log.get('NodeName') != 'UI'
+    if what != 'check' and not is_entry:
+        raise CheckRefused(_('Only an instructor check or an entry can be undone.'))
+    when = timelog_to_datetime(log.get('EventTime'))
+    if not when or when.date() != now.date():
+        raise CheckRefused(_('Only today\'s events can be undone.'))
+    if EventUndo.objects.filter(mist_log_id=_int(log_id)).exists():
+        raise CheckRefused(_('This event was already undone.'))
+
+    tags = client.query('AccessTags', f"TagCode='{code}' ORDER BY ID DESC LIMIT 60")
+    used = [t for t in tags if (t.get('TagCode') or '').upper() == code
+            and _int(t.get('PriceListID')) == _int(log.get('Destination'))]
+    if not used:
+        raise CheckRefused(_('The right this event used is not on the card any more.'))
+    tag = used[0]
+    left, bought = _int(tag.get('VisitCount')) or 0, _int(tag.get('StartCount')) or 0
+    changes = {'VisitCount': min(left + 1, bought) if bought else left + 1}
+    mark = timelog_to_datetime(tag.get('CirMark'))
+    if mark and mark.date() == now.date() and (_int(tag.get('CirRem')) or 0) > 0:
+        changes['CirRem'] = _int(tag.get('CirRem')) - 1
+    client.update('AccessTags', tag['ID'], changes)
+
+    relocked = False
+    if what == 'check':
+        relocked = _relock_if_last_check(client, tags, tag, _int(log_id), now)
+    return EventUndo.objects.create(made_by=user, card_code=code, event=EventUndo.CHECK if what == 'check'
+                                    else EventUndo.ENTRY, mist_log_id=_int(log_id), mist_tag_id=_int(tag['ID']),
+                                    relocked=relocked)
+
+
+def _relock_if_last_check(client, tags, svc, log_id, now):
+    """After a check is undone: the pass STORA opened for today goes back to
+    locked, unless another (not undone) check of today still holds it open."""
+    entity = _int(svc.get('PassingEntity'))
+    passes = sorted([t for t in tags if t.get('TagType') == 'rfid' and _int(t.get('PassingEntity')) == entity],
+                    key=lambda t: _int(t.get('ID')) or 0, reverse=True)
+    if not passes:
+        return False
+    pass_ = passes[0]
+    pass_to = timelog_to_datetime(pass_.get('ValidTo'))
+    if not pass_to or pass_to.date() != now.date():
+        return False   # not a pass opened just for today
+    today_checks = InstructorCheck.objects.filter(rfid_tag_id=_int(pass_['ID']),
+                                                  created_at__gte=now_aware_day_start(now))
+    if not today_checks.filter(unlocked=True).exists():
+        return False   # STORA did not open it today (an old cashier's card)
+    undone = set(EventUndo.objects.values_list('mist_log_id', flat=True)
+                 .filter(mist_log_id__in=today_checks.values_list('mist_log_id', flat=True)))
+    if today_checks.exclude(mist_log_id=log_id).exclude(mist_log_id__in=undone).exists():
+        return False
+    yesterday = now.date() - timedelta(days=1)
+    client.update('AccessTags', pass_['ID'], {'ValidFrom': datetime_to_timelog(_day_start(yesterday)),
+                                              'ValidTo': datetime_to_timelog(_day_end(yesterday))})
+    return True
+
+
+def now_aware_day_start(now):
+    """The start of `now`'s day (reception local time) as an aware datetime,
+    for filtering STORA's own records (stored in UTC)."""
+    from zoneinfo import ZoneInfo
+    return datetime.combine(now.date(), time.min).replace(tzinfo=ZoneInfo(settings.FISCAL_DEVICE_TIME_ZONE))
+
+
+def live_rights_on_card(code, now, client):
+    """The rights on a card that still run (or wait for a trainer, or have
+    not started): (service name, end date) each. A refunded one does not."""
+    tags = [t for t in client.query('AccessTags', f"TagCode='{code}' AND ValidTo>={datetime_to_timelog(now)} "
+                                                  f"AND VisitCount>0 ORDER BY ID DESC LIMIT 60")
+            if (t.get('TagCode') or '').upper() == code and t.get('TagType') in ('rfid', 'svc')
+            and (_int(t.get('VisitCount')) or 0) > 0 and (timelog_to_datetime(t.get('ValidTo')) or now) >= now]
+    refunded = refunded_tag_ids([t.get('ID') for t in tags])
+    found = []
+    for tag in tags:
+        if _int(tag.get('ID')) in refunded:
+            continue
+        row = client.get('SaleDocumentRows', tag.get('PriceListID')) or {}
+        item = client.get('PriceList', row.get('PriceListID')) if row.get('PriceListID') else None
+        found.append(((item or {}).get('SvcName') or '', timelog_to_datetime(tag.get('ValidTo')).date()))
+    return found
+
+
+def stop_pass(code, entity_id, user, now, client=None):
+    """"Stop the service": the card's current pass (and its instructor
+    rights) end yesterday, the way a storno switches a card off, but without
+    any money -- so a new pass can be sold onto the card. Visits are kept,
+    the history shows how much was used. Returns the CardChange."""
+    client = client or MistClient()
+    code = (code or '').strip().upper()
+    entity_id = _int(entity_id)
+    tags = [t for t in client.query('AccessTags', f"TagCode='{code}' AND PassingEntity={entity_id}")
+            if (t.get('TagCode') or '').upper() == code and _int(t.get('PassingEntity')) == entity_id
+            and t.get('TagType') in ('rfid', 'svc')] if entity_id else []
+    refunded = refunded_tag_ids([t.get('ID') for t in tags])
+    tags = [t for t in tags if _int(t.get('ID')) not in refunded]
+    if not tags:
+        raise CheckRefused(_('This pass is not on card %(code)s.') % {'code': code})
+    end = _day_end(now.date() - timedelta(days=1))
+    end_tl = datetime_to_timelog(end)
+    old_ends = []
+    for tag in tags:
+        row = client.get('SaleDocumentRows', tag.get('PriceListID')) or {}
+        for target, table, value in ((tag, 'AccessTags', tag.get('ValidTo')), (row, 'SaleDocumentRows', row.get('ValidTo'))):
+            ends = timelog_to_datetime(value)
+            if ends:
+                old_ends.append(ends)
+            if target.get('ID') and (ends is None or ends > end):
+                client.update(table, target['ID'], {'ValidTo': end_tl})
+    client.update('PassingEntities', entity_id, {'EntInvalid': 1})
+    old_to = max(old_ends).date() if old_ends else None
+    return CardChange.objects.create(made_by=user, kind=CardChange.STOP, card_code=code, mist_entity_id=entity_id,
+                                     old_valid_to=old_to, new_valid_to=end.date())
