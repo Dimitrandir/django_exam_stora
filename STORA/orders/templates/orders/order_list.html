@@ -3,8 +3,9 @@
 
 {% block title %}STORA - {% translate "Orders" %}{% endblock %}
 
-{% block main_class %}main-wide{% endblock %}
-{% block container_class %}container-fluid{% endblock %}
+{# Same layout as the Products list: almost the full screen width. #}
+{% block main_class %}main-wide products-page-main{% endblock %}
+{% block container_class %}container-fluid products-page-container{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'vendor/tabulator/tabulator_bootstrap5.min.css' %}">
@@ -13,8 +14,8 @@
 {% block content %}
 
 {{ orders_data|json_script:"orders-table-data" }}
-<div class="data-table-card">
-    <div id="orders-table" class="table-sm"></div>
+<div class="data-table-card tabulator-classic">
+    <div id="orders-table" class="tabulator-classic"></div>
 </div>
 
 {% if perms.orders.add_orderattributes %}
@@ -79,11 +80,20 @@ document.addEventListener('DOMContentLoaded', function () {
             title: '{% translate "Total" %}', field: 'total_amount', width: 120, hozAlign: 'right',
             formatter: moneyFormatter, bottomCalc: 'sum', bottomCalcFormatter: moneyFormatter,
         },
-    ], {placeholder: '{% translate "No orders yet." %}'});
+    ], {
+        placeholder: '{% translate "No orders yet." %}',
+        // Own scroll inside a fixed height, like the Products list.
+        height: 'calc(100vh - 170px)',
+    });
 
     table.on('rowClick', function (e, row) {
         window.location = row.getData().view_url;
     });
+
+    // Columns are first measured while the page is still settling, which
+    // left them ~15px wider than the table (horizontal scroll, Total cut
+    // off on the right). One redraw once it's built fits them exactly.
+    table.on('tableBuilt', function () { table.redraw(true); });
 
     // Page title + "New Order" folded into the table's own toolbar
     // (between "Columns ▾" and Export), same pattern as products_list.html
