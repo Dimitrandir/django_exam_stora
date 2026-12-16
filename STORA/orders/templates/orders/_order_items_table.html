@@ -36,8 +36,8 @@ only actually strips correctly on a single line in this Django version),
     </div>
 </div>
 
-<div id="order-items-table-card" class="data-table-card">
-    <div id="order-items-table" class="table-sm"></div>
+<div id="order-items-table-card" class="data-table-card tabulator-classic">
+    <div id="order-items-table" class="tabulator-classic"></div>
 </div>
 
 <p class="mt-2 d-flex gap-2">
@@ -137,13 +137,24 @@ document.addEventListener('DOMContentLoaded', function () {
         {% for attribute in product_attributes %}
         {title: '{{ attribute.name|escapejs }}', field: 'attribute_{{ attribute.pk }}', width: 120, visible: false},
         {% endfor %}
-    ], {placeholder: '{% translate "No products found for this supplier/position." %}'});
+    ], {
+        placeholder: '{% translate "No products found for this supplier/position." %}',
+        // Own scroll inside a fixed height (header and totals stay put),
+        // like the Products list. ~540px is the supplier/period picker
+        // above plus the Save buttons below (measured on New Order), so
+        // the whole screen fits without the page scrolling; never under
+        // 360px on a small screen.
+        height: 'max(360px, calc(100vh - 540px))',
+    });
 
     // Seed line_value for every row already on the grid (server-rendered
     // candidates, or pre-filled Requested Qty on the edit screen) -- the
     // json_script data has no line_value of its own, so without this the
     // Value column/bottom sum would read 0 until the first edit.
     table.on('tableBuilt', function () {
+        // Columns are first measured while the page is still settling --
+        // one redraw fits them to the final width (same as the Orders list).
+        table.redraw(true);
         table.getRows().forEach(function (row) {
             row.update({line_value: computeLineValue(row.getData())});
         });

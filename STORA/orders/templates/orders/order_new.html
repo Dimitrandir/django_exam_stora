@@ -3,6 +3,10 @@
 
 {% block title %}STORA - {% translate "New Order" %}{% endblock %}
 
+{# Same layout as the Products / Orders lists: almost the full screen width. #}
+{% block main_class %}main-wide products-page-main{% endblock %}
+{% block container_class %}container-fluid products-page-container{% endblock %}
+
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'vendor/tabulator/tabulator_bootstrap5.min.css' %}">
 {% endblock %}
