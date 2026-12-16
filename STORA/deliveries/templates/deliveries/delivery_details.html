@@ -74,6 +74,7 @@
     </section>
 
     <footer class="page-actions">
+        {% if has_change_history %}<a href="{% url 'delivery_history' delivery.pk %}" class="button-save">{% translate "HISTORY" %}</a>{% endif %}
         {% if perms.deliveries.change_deliveryattributes %}<a href="{% url 'delivery_edit' delivery.pk %}" class="button_edit">{% translate "EDIT" %}</a>{% endif %}
         {% if perms.deliveries.delete_deliveryattributes %}<a href="{% url 'delivery_delete' delivery.pk %}" class="button_delete">{% translate "DELETE" %}</a>{% endif %}
     </footer>

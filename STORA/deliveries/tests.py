@@ -8,12 +8,13 @@ import openpyxl
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
-from django.utils import translation
+from django.utils import timezone, translation
 from django.urls import reverse
 
 from STORA.deliveries.excel_import import parse_delivery_import
 from STORA.deliveries.models import (
-    DeliveryAttributes, DeliveryItems, DeliveryItemRemoval, DocumentType, ScrapReason, Suppliers,
+    DeliveryAttributes, DeliveryChangeLog, DeliveryItems, DeliveryItemRemoval, DocumentType, ScrapReason,
+    Suppliers,
 )
 from STORA.products.models import Barcode, Category, Product, ProductAttribute, ProductSupplier, TaxGroup
 
@@ -591,6 +592,55 @@ class DeliveryFormSubmissionTests(TestCase):
         self.product.refresh_from_db()
         # Only the +4 delta should apply (5 -> 9), not another +9 on top.
         self.assertEqual(self.product.quantity, Decimal('9.000'))
+
+    def _edit_history_delivery(self):
+        from datetime import datetime
+        delivery = DeliveryAttributes.objects.create(
+            receiver=self.warehouse, supplier=self.supplier, document_type=self.invoice_type,
+            document_number='INV-300', document_date='2026-04-20',
+            time_of_delivery=timezone.make_aware(datetime(2026, 4, 20, 10, 0)),
+        )
+        item = DeliveryItems.objects.create(
+            delivery=delivery, delivery_item=self.product,
+            delivery_quantity=Decimal('5.000'), price_at_delivery=Decimal('1.50'),
+        )
+        return delivery, item
+
+    def _edit_post(self, delivery, item, qty='5.000', **header):
+        data = self._general_info(**{'document_number': 'INV-300', **header})
+        data.update({
+            'receiver': self.warehouse.pk,
+            'items-TOTAL_FORMS': '1', 'items-INITIAL_FORMS': '1',
+            'items-MIN_NUM_FORMS': '0', 'items-MAX_NUM_FORMS': '1000',
+            'items-0-id': item.pk, 'items-0-delivery_item': self.product.pk,
+            'items-0-delivery_quantity': qty, 'items-0-price_at_delivery': '1.50',
+            'items-0-total_price_row': '7.50', 'items-0-DELETE': '',
+        })
+        return self.client.post(reverse('delivery_edit', args=[delivery.pk]), data)
+
+    def test_edit_records_header_and_line_changes_in_history(self):
+        delivery, item = self._edit_history_delivery()
+        self._edit_post(delivery, item, qty='8.000', document_number='INV-301')
+
+        log = {(e.action, e.field_name): e for e in delivery.change_log.all()}
+        header = log[(DeliveryChangeLog.ACTION_HEADER, 'document_number')]
+        self.assertEqual((header.old_value, header.new_value), ('INV-300', 'INV-301'))
+        self.assertEqual(header.changed_by, self.warehouse)
+        line = log[(DeliveryChangeLog.ACTION_ITEM_CHANGED, 'delivery_quantity')]
+        self.assertEqual((line.item_label, line.old_value, line.new_value), (str(self.product), '5', '8'))
+        self.assertEqual(len(log), 2)
+
+        details = self.client.get(reverse('delivery_details', args=[delivery.pk]))
+        self.assertContains(details, reverse('delivery_history', args=[delivery.pk]))
+        history = self.client.get(reverse('delivery_history', args=[delivery.pk]))
+        self.assertEqual(len(history.context['changes_data']), 2)
+
+    def test_saving_without_changes_records_nothing_and_shows_no_history_button(self):
+        delivery, item = self._edit_history_delivery()
+        self._edit_post(delivery, item)
+        self.assertFalse(delivery.change_log.exists())
+        details = self.client.get(reverse('delivery_details', args=[delivery.pk]))
+        self.assertNotContains(details, reverse('delivery_history', args=[delivery.pk]))
 
     def test_marking_existing_item_deleted_restores_stock_and_removes_it(self):
         delivery = DeliveryAttributes.objects.create(

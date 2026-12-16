@@ -407,3 +407,45 @@ def _restore_stock_on_delete(sender, instance, **kwargs):
             instance.delivery.recalculate_total()
         except DeliveryAttributes.DoesNotExist:
             pass
+
+
+class DeliveryChangeLog(models.Model):
+    """One row per change made through the Edit screen of a delivery /
+    write-off / scrap -- a header field (document number, date, supplier,
+    ...) or one item line (added, removed, or a field on it changed).
+    Written by STORA/deliveries/change_log.py from delivery_edit, which
+    compares the delivery before and after the save. Deliveries created
+    before this table existed simply have no rows here -- their earlier
+    edits were never recorded anywhere.
+
+    `field_name` stores the model field's code, not a label -- the History
+    page translates it at display time (DELIVERY_FIELD_LABELS), so the log
+    reads correctly in both BG and EN."""
+
+    ACTION_HEADER = 'HEADER'
+    ACTION_ITEM_ADDED = 'ITEM_ADDED'
+    ACTION_ITEM_REMOVED = 'ITEM_REMOVED'
+    ACTION_ITEM_CHANGED = 'ITEM_CHANGED'
+    ACTION_CHOICES = [
+        (ACTION_HEADER, _('Document changed')),
+        (ACTION_ITEM_ADDED, _('Line added')),
+        (ACTION_ITEM_REMOVED, _('Line removed')),
+        (ACTION_ITEM_CHANGED, _('Line changed')),
+    ]
+
+    delivery = models.ForeignKey(DeliveryAttributes, on_delete=models.CASCADE, related_name='change_log')
+    changed_at = models.DateTimeField(auto_now_add=True)
+    changed_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='delivery_changes')
+    action = models.CharField(max_length=20, choices=ACTION_CHOICES)
+    # Product name for a line change, empty for a header change.
+    item_label = models.CharField(max_length=255, blank=True)
+    field_name = models.CharField(max_length=50, blank=True)
+    old_value = models.CharField(max_length=255, blank=True)
+    new_value = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ['-changed_at', '-pk']
+
+    def __str__(self):
+        return f'Delivery #{self.delivery_id} -- {self.action} {self.item_label} {self.field_name}'

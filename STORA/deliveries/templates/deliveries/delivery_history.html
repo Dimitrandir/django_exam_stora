@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% load static cache_bust i18n %}
+
+{% block title %}STORA - {% translate "History" %} #{{ delivery.id }}{% endblock %}
+
+{% block main_class %}main-wide{% endblock %}
+{% block container_class %}container-fluid{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/tabulator/tabulator_bootstrap5.min.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="delivery-details">
+    <header class="page-header">
+        <h1>{% blocktranslate with pk=delivery.id %}Edit history of #{{ pk }}{% endblocktranslate %}</h1>
+        <p class="page-subtitle">{{ delivery.get_movement_type_display }}{% if delivery.document_number %}, {{ delivery.document_number }}{% endif %}{% if delivery.supplier %}, {{ delivery.supplier }}{% endif %}</p>
+    </header>
+
+    {{ changes_data|json_script:"delivery-history-data" }}
+    <div id="delivery-history-table-card" class="data-table-card">
+        <div id="delivery-history-table" class="table-sm"></div>
+    </div>
+
+    <footer class="page-actions">
+        <a href="{% url 'delivery_details' delivery.pk %}" class="button_cancel">{% translate "Back" %}</a>
+    </footer>
+</section>
+{% endblock content %}
+
+{% block extra_js %}
+<script src="{% static 'vendor/sheetjs/xlsx.full.min.js' %}"></script>
+<script src="{% static 'vendor/tabulator/tabulator.min.js' %}"></script>
+<script src="{% static_v 'js/data-table.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var table = initExcelStyleTable('#delivery-history-table', 'delivery-history-data', [
+        {title: '{% translate "Date" %}', field: 'date', width: 140},
+        {title: '{% translate "Changed By" %}', field: 'changed_by', width: 180},
+        {title: '{% translate "What changed" %}', field: 'action', width: 150},
+        {title: '{% translate "Product" %}', field: 'item', width: 240},
+        {title: '{% translate "Field" %}', field: 'field', width: 150},
+        {title: '{% translate "Old Value" %}', field: 'old_value', width: 170},
+        {title: '{% translate "New Value" %}', field: 'new_value', width: 170},
+    ], {placeholder: '{% translate "No recorded edits." %}'});
+
+    attachTableExportToToolbar(table, '#delivery-history-table-card', 'delivery_{{ delivery.pk }}_history.xlsx', '{% translate "History" %}');
+});
+</script>
+{% endblock %}

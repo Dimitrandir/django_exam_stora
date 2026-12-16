@@ -11,6 +11,7 @@ from django.urls import reverse, reverse_lazy
 from django.views import View
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
 from django.views.decorators.http import require_POST
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 import json
@@ -24,7 +25,7 @@ from STORA.core.utils import (
     get_cashier_operation_type,
     multi_token_icontains_q,
 )
-from STORA.deliveries import tab_state
+from STORA.deliveries import change_log, tab_state
 from STORA.deliveries.excel_import import build_template_workbook, parse_delivery_import
 from STORA.deliveries.forms import (
     DeliveryForms, DeliveryItemFormSet, DocumentTypeForm, WriteOffForm, ScrapForm, ScrapReasonForm,
@@ -615,6 +616,7 @@ class DeliveryDetailView(LoginRequiredMixin, StaffPermissionRequiredMixin, Detai
             'delivery_item', 'delivery_item__tax_group', 'scrap_reason',
         ).all()
         context['delivered_items'] = items
+        context['has_change_history'] = self.object.change_log.exists()
         context['delivery_items_data'] = [self._item_row(item) for item in items]
         return context
 
@@ -644,6 +646,33 @@ class DeliveryDetailView(LoginRequiredMixin, StaffPermissionRequiredMixin, Detai
             'expiry_date': item.expiry_date.isoformat() if item.expiry_date else '',
             'scrap_reason_name': item.scrap_reason.name if item.scrap_reason else '',
         }
+
+
+class DeliveryChangeHistoryView(LoginRequiredMixin, StaffPermissionRequiredMixin, DetailView):
+    """Edit history of one delivery / write-off / scrap -- every change
+    recorded by delivery_edit (see STORA/deliveries/change_log.py)."""
+
+    permission_required = 'deliveries.view_deliveryattributes'
+    model = DeliveryAttributes
+    template_name = 'deliveries/delivery_history.html'
+    context_object_name = 'delivery'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        entries = self.object.change_log.select_related('changed_by')
+        context['changes_data'] = [
+            {
+                'date': timezone.localtime(entry.changed_at).strftime('%Y-%m-%d %H:%M'),
+                'changed_by': str(entry.changed_by) if entry.changed_by else '',
+                'action': str(entry.get_action_display()),
+                'item': entry.item_label,
+                'field': str(change_log.DELIVERY_FIELD_LABELS.get(entry.field_name, entry.field_name)),
+                'old_value': entry.old_value,
+                'new_value': entry.new_value,
+            }
+            for entry in entries
+        ]
+        return context
 
 
 class DeliveryListView(LoginRequiredMixin, StaffPermissionRequiredMixin, ListView):
@@ -699,8 +728,12 @@ def delivery_edit(request, pk):
                     # (if any) are actually being removed.
                     for item_form in formset.deleted_forms:
                         item_form.instance._removed_by = request.user
+                    # Edit history (DeliveryChangeLog): what the delivery
+                    # looked like before this save, compared after it.
+                    before = change_log.snapshot(delivery.pk)
                     form.save()
                     formset.save()
+                    change_log.record_changes(delivery.pk, before, request.user)
                 saved = True
             except Exception:
                 # Same reasoning as deliveries_add: an unexpected failure

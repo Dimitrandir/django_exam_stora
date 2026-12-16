@@ -21,6 +21,8 @@ WHATS_NEW = [
         'date': date(2026, 12, 16),
         'points': [
             _('A delivery now shows the document it came with: type, number and date.'),
+            _('Edits to a delivery, write-off or scrap are now recorded: who changed what and when. A History '
+              'button appears on the delivery once it has been edited.'),
             _('In a product\'s History, click a row to open the sale, delivery or revision behind it.'),
             _('In the Stock Balance, Stock as of Date and Sales Quantity reports, click a product row to open '
               'its History for the same period.'),
