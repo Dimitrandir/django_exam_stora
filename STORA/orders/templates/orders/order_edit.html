@@ -13,7 +13,7 @@
 
 {% block content %}
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3 order-page__header">
     <h1 class="h2 mb-0">{% translate "Edit Order" %} {{ order.order_number }}</h1>
     <a href="{% url 'order_details' order.pk %}" class="btn btn-outline-secondary">{% translate "Cancel" %}</a>
 </div>
@@ -22,7 +22,7 @@
 <div class="form-errors">{{ error }}</div>
 {% endif %}
 
-<p class="text-muted">
+<p class="text-muted order-page__header">
     {% translate "Supplier:" %} <strong>{{ order.supplier.name }}</strong> --
     {% blocktranslate with position=order.get_supplier_position_display %}{{ position }} supplier{% endblocktranslate %} --
     {% translate "period" %} {{ order.period_start|date:"d.m.Y" }} -- {{ order.period_end|date:"d.m.Y" }}

@@ -21,6 +21,9 @@ WHATS_NEW = [
         'date': date(2026, 12, 16),
         'points': [
             _('Dates are now shown everywhere as day.month.year (16.12.2026). Tables still sort them by date.'),
+            _('Date fields (and the delivery date and time) now show day.month.year with a calendar, whatever '
+              'the browser language is.'),
+            _('New / Edit Order: wider table, like the Products list, with a Full Screen button.'),
             _('A delivery now shows the document it came with: type, number and date.'),
             _('Edits to a delivery, write-off or scrap are now recorded: who changed what and when. A History '
               'button appears on the delivery once it has been edited.'),

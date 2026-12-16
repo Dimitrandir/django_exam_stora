@@ -23,6 +23,9 @@ class DeliveryForms(forms.ModelForm):
         }
         widgets = {
             'document_date': forms.DateInput(attrs={'type': 'date'}),
+            # Shown as day.month.year hh:mm by static/js/date-inputs.js; the
+            # submitted value stays "YYYY-MM-DD HH:MM" (no seconds).
+            'time_of_delivery': forms.DateTimeInput(format='%Y-%m-%d %H:%M', attrs={'data-datetime-picker': '1'}),
             # Rendered as a plain <select> by default -- the template swaps
             # this for a search+popup picker in JS, same as `supplier` below.
             'supplier': forms.HiddenInput(),
@@ -57,6 +60,9 @@ class WriteOffForm(forms.ModelForm):
         }
         widgets = {
             'document_date': forms.DateInput(attrs={'type': 'date'}),
+            # Shown as day.month.year hh:mm by static/js/date-inputs.js; the
+            # submitted value stays "YYYY-MM-DD HH:MM" (no seconds).
+            'time_of_delivery': forms.DateTimeInput(format='%Y-%m-%d %H:%M', attrs={'data-datetime-picker': '1'}),
             'supplier': forms.HiddenInput(),
             'document_number': forms.TextInput(attrs={'placeholder': _('Leave blank to auto-generate')}),
             'comment': forms.Textarea(attrs={'rows': 2}),
@@ -89,6 +95,9 @@ class ScrapForm(forms.ModelForm):
         }
         widgets = {
             'document_date': forms.DateInput(attrs={'type': 'date'}),
+            # Shown as day.month.year hh:mm by static/js/date-inputs.js; the
+            # submitted value stays "YYYY-MM-DD HH:MM" (no seconds).
+            'time_of_delivery': forms.DateTimeInput(format='%Y-%m-%d %H:%M', attrs={'data-datetime-picker': '1'}),
             'document_number': forms.TextInput(attrs={'placeholder': _('Leave blank to auto-generate')}),
             'comment': forms.Textarea(attrs={'rows': 2}),
         }

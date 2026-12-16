@@ -297,6 +297,9 @@ document.addEventListener('DOMContentLoaded', function () {
     {% else %}
     attachTableExportToToolbar(table, '#order-items-table-card', 'order_items.xlsx', '{% translate "Order Items" %}', [addProductBtn]);
     {% endif %}
+    // "Full Screen" -- same shared toggle as the delivery grid and reports
+    // (hides the nav, the page title and the supplier/period picker).
+    attachTableFocusToggle(table, '#order-items-table-card');
 
     document.getElementById('order-form').addEventListener('submit', function () {
         var container = document.getElementById('order-hidden-inputs');

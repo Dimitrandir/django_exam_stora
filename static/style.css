@@ -227,6 +227,12 @@ body.report-table-focus .delivery-form__general {
     display: none;
 }
 
+/* New / Edit Order: the title and the supplier/period picker above the
+   order grid -- same idea as the delivery form's General Information. */
+body.report-table-focus .order-page__header {
+    display: none;
+}
+
 /* The standalone heading block above the grid was tried two ways (soft
    restyle, then just a smaller plain h1) and both left "too much empty
    space" above the table (flagged live) -- removed entirely. The title

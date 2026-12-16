@@ -13,7 +13,7 @@
 
 {% block content %}
 
-<h1 class="h2 mb-3">{% translate "New Order" %}</h1>
+<h1 class="h2 mb-3 order-page__header">{% translate "New Order" %}</h1>
 
 {% if form.errors %}
 <div class="form-errors">{{ form.errors }}</div>
@@ -28,7 +28,7 @@
 </div>
 {% endif %}
 
-<section class="report-filter card shadow-sm border-0 rounded-4 mb-4">
+<section class="report-filter card shadow-sm border-0 rounded-4 mb-4 order-page__header">
     <div class="card-body">
         <form method="get" id="order-picker-form">
             {% if preload %}<input type="hidden" name="preload" value="{{ preload }}">{% endif %}
@@ -168,8 +168,10 @@ document.addEventListener('DOMContentLoaded', function () {
             var today = new Date();
             var start = new Date();
             start.setDate(today.getDate() - days);
-            endInput.value = toIsoDate(today);
-            startInput.value = toIsoDate(start);
+            // Through setDateInputValue so the visible day.month.year
+            // field (static/js/date-inputs.js) updates too.
+            setDateInputValue(endInput, toIsoDate(today));
+            setDateInputValue(startInput, toIsoDate(start));
         });
     })();
 

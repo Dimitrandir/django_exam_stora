@@ -9,6 +9,7 @@
     {# Local copies (static/vendor/), not a CDN -- the till must keep working when the shop's internet is down. #}
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
     <link rel="stylesheet" href="{% static_v 'style.css' %}">
     {% comment %}
     Small i18n lookup table for plain static .js files (data-table.js,
@@ -343,6 +344,10 @@
 <script src="{% static_v 'js/search-clear.js' %}"></script>
 <script src="{% static_v 'js/onscreen-keyboard.js' %}"></script>
 <script src="{% static_v 'js/scanner-tab-enter.js' %}"></script>
+{# Date fields as day.month.year whatever the browser's locale (see the file). #}
+<script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}"></script>
+<script src="{% static 'vendor/flatpickr/bg.js' %}"></script>
+<script src="{% static_v 'js/date-inputs.js' %}"></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

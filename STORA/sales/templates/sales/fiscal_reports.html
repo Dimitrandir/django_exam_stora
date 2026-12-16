@@ -184,8 +184,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 start = new Date(today.getFullYear(), 0, 1);
                 end = today;
             }
-            document.getElementById('fiscal-period-start').value = isoDate(start);
-            document.getElementById('fiscal-period-end').value = isoDate(end);
+            setDateInputValue(document.getElementById('fiscal-period-start'), isoDate(start));
+            setDateInputValue(document.getElementById('fiscal-period-end'), isoDate(end));
             document.querySelectorAll('.fiscal-chip').forEach(function (c) { c.classList.toggle('is-active', c === chip); });
         });
     });
