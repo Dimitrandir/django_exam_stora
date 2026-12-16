@@ -117,6 +117,40 @@
     // open -- explains the "closes only sometimes" report. Keyed per-table
     // (see initExcelStyleTable) so two tables on one page can't collide on
     // a shared field name.
+    // Dates everywhere in the app are shown day.month.year ("16.12.2026",
+    // optionally "16.12.2026 13:05"). As plain text they would sort wrong
+    // ("01.12.2026" before "15.11.2026"), so sorting and the filter's value
+    // list compare them by a year-month-day key instead. Columns holding
+    // such dates get dmyDateSorter automatically (see initExcelStyleTable).
+    var DMY_PATTERN = /^(\d{2})\.(\d{2})\.(\d{4})(.*)$/;
+
+    function dmyKey(value) {
+        var m = DMY_PATTERN.exec(String(value === null || value === undefined ? '' : value));
+        return m ? m[3] + '-' + m[2] + '-' + m[1] + m[4] : null;
+    }
+
+    function dmyDateSorter(a, b) {
+        var ka = dmyKey(a) || '', kb = dmyKey(b) || '';
+        return ka < kb ? -1 : (ka > kb ? 1 : 0);
+    }
+
+    function compareFilterValues(a, b) {
+        var ka = dmyKey(a), kb = dmyKey(b);
+        if (ka !== null && kb !== null) return ka < kb ? -1 : (ka > kb ? 1 : 0);
+        return a < b ? -1 : (a > b ? 1 : 0);
+    }
+
+    // "2026-12-16" (or "2026-12-16T..."/"2026-12-16 13:05") -> "16.12.2026
+    // [13:05]" -- for pages that must keep ISO in their data (a date
+    // <input> needs ISO) but show it like every other date.
+    function formatDmyDate(value) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})[T ]?(\d{2}:\d{2})?/.exec(String(value || ''));
+        if (!m) return value || '';
+        return m[3] + '.' + m[2] + '.' + m[1] + (m[4] ? ' ' + m[4] : '');
+    }
+    global.formatDmyDate = formatDmyDate;
+    global.dmyDateFormatter = function (cell) { return formatDmyDate(cell.getValue()); };
+
     function makeExcelStyleFilterEditor(widgetCache, onFilterChange) {
         return function excelStyleFilterEditor(cell, onRendered, success) {
             var column = cell.getColumn();
@@ -143,7 +177,7 @@
 
             function buildPanel() {
                 widget.panel.innerHTML = '';
-                var unique = Array.from(new Set(currentValues())).sort();
+                var unique = Array.from(new Set(currentValues())).sort(compareFilterValues);
                 var checkboxes = [];
                 var rows = []; // {label, value} -- for the search box below to show/hide
 
@@ -361,6 +395,13 @@
         });
 
         columns.forEach(function (col) {
+            // Day.month.year date column (judged by its first non-empty
+            // value) -> sort chronologically, not as text.
+            if (!col.sorter && col.field) {
+                var sample = data.map(function (row) { return row[col.field]; })
+                    .find(function (v) { return v !== null && v !== undefined && v !== ''; });
+                if (sample !== undefined && dmyKey(sample) !== null) col.sorter = dmyDateSorter;
+            }
             if (col.headerFilter === false) return;
             col.headerFilter = excelStyleFilterEditor;
             col.headerFilterFunc = excelStyleFilterFunc;

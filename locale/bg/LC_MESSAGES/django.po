@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: STORA\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 13:04+0000\n"
+"POT-Creation-Date: 2026-12-16 13:28+0000\n"
 "PO-Revision-Date: 2026-10-02 00:00+0000\n"
 "Language-Team: Bulgarian\n"
 "Language: bg\n"
@@ -254,10 +254,18 @@ msgid "Register"
 msgstr "Регистрация"
 
 #: STORA/core/whats_new.py:23
+msgid ""
+"Dates are now shown everywhere as day.month.year (16.12.2026). Tables still "
+"sort them by date."
+msgstr ""
+"Датите навсякъде вече се показват като ден.месец.година (16.12.2026). "
+"Таблиците пак ги подреждат по дата."
+
+#: STORA/core/whats_new.py:24
 msgid "A delivery now shows the document it came with: type, number and date."
 msgstr "Доставката вече показва документа, с който е дошла: вид, номер и дата."
 
-#: STORA/core/whats_new.py:24
+#: STORA/core/whats_new.py:25
 msgid ""
 "Edits to a delivery, write-off or scrap are now recorded: who changed what "
 "and when. A History button appears on the delivery once it has been edited."
@@ -265,7 +273,7 @@ msgstr ""
 "Редакциите на доставка, изписване и брак вече се записват: кой какво е сменил"
 " и кога. Щом доставката бъде редактирана, на нея се появява бутон „История“."
 
-#: STORA/core/whats_new.py:26
+#: STORA/core/whats_new.py:27
 msgid ""
 "In a product's History, click a row to open the sale, delivery or revision "
 "behind it."
@@ -273,7 +281,7 @@ msgstr ""
 "В историята на продукта цъкни ред, за да отвориш продажбата, доставката или "
 "ревизията зад него."
 
-#: STORA/core/whats_new.py:27
+#: STORA/core/whats_new.py:28
 msgid ""
 "In the Stock Balance, Stock as of Date and Sales Quantity reports, click a "
 "product row to open its History for the same period."
@@ -281,7 +289,7 @@ msgstr ""
 "В справките „Салдо на наличности“, „Наличност към дата“ и „Продадени "
 "количества“ цъкни ред с продукт, за да отвориш историята му за същия период."
 
-#: STORA/core/whats_new.py:34
+#: STORA/core/whats_new.py:35
 msgid ""
 "Barcode scanners that end a code with Tab instead of Enter now work "
 "everywhere, even when the cursor is not in the search box."
@@ -289,7 +297,7 @@ msgstr ""
 "Скенери, които завършват баркода с Tab вместо Enter, вече работят навсякъде, "
 "дори когато курсорът не е в полето за търсене."
 
-#: STORA/core/whats_new.py:41
+#: STORA/core/whats_new.py:42
 msgid ""
 "Excel import of a delivery: the delivery and sell prices in the file are now "
 "used for products that already exist too, instead of the old prices."
@@ -297,7 +305,7 @@ msgstr ""
 "Импорт на доставка от Excel: доставната и продажната цена от файла вече се "
 "взимат и за съществуващи продукти, вместо старите цени."
 
-#: STORA/core/whats_new.py:48
+#: STORA/core/whats_new.py:49
 msgid ""
 "Products: select products and add them to a new or an existing price list "
 "from the \"Load into\" menu."
@@ -305,7 +313,7 @@ msgstr ""
 "Продукти: маркирай продукти и ги добави в нова или съществуваща ценова листа "
 "от менюто „Зареди в...“."
 
-#: STORA/core/whats_new.py:55
+#: STORA/core/whats_new.py:56
 msgid ""
 "Tables: shorter price headers (\"Del. price\", \"Sell price\"); the hint "
 "under the delivery table is now behind a \"?\" button."
@@ -313,7 +321,7 @@ msgstr ""
 "Таблиците: по-кратки заглавия на цените („Дост. цена“, „Прод. цена“); "
 "пояснението под таблицата на доставката вече е зад бутон „?“."
 
-#: STORA/core/whats_new.py:57
+#: STORA/core/whats_new.py:58
 msgid ""
 "Deliveries, write-offs and scrap: the products table looks like the Products "
 "list, keeps its own scroll, and remembers the columns you chose."
@@ -321,17 +329,17 @@ msgstr ""
 "Доставки, изписване и брак: таблицата с продуктите изглежда като списъка "
 "„Продукти“, превърта се отделно и помни избраните колони."
 
-#: STORA/core/whats_new.py:59
+#: STORA/core/whats_new.py:60
 msgid ""
 "After a scan, the table scrolls to that product and it lights up for a "
 "moment."
 msgstr "След сканиране таблицата отива на този продукт и той светва за момент."
 
-#: STORA/core/whats_new.py:60
+#: STORA/core/whats_new.py:61
 msgid "The Full Screen button of a delivery works again."
 msgstr "Бутонът „Цял екран“ в доставката отново работи."
 
-#: STORA/core/whats_new.py:61
+#: STORA/core/whats_new.py:62
 msgid ""
 "Refund a Sale: the keyboard button sits inside the search box again, and the "
 "table fits the page."
@@ -339,7 +347,7 @@ msgstr ""
 "Сторниране на продажба: бутонът за клавиатура отново е в полето за търсене, а"
 " таблицата се събира в страницата."
 
-#: STORA/core/whats_new.py:62
+#: STORA/core/whats_new.py:63
 msgid ""
 "Fiscal reports: a new, clearer screen. The result of each report shows right "
 "under it, and the period report has quick buttons for this month, last month "
@@ -349,7 +357,7 @@ msgstr ""
 "точно под него, а отчетът за период има бързи бутони за този месец, миналия "
 "месец и тази година."
 
-#: STORA/core/whats_new.py:64
+#: STORA/core/whats_new.py:65
 msgid ""
 "Deliveries, write-offs and scrap: scanning a barcode while a quantity box is "
 "open now adds 1 to that product, instead of typing the barcode in as the "
@@ -359,7 +367,7 @@ msgstr ""
 "е отворено, вече добавя 1 бройка към продукта, вместо да записва баркода като"
 " количество."
 
-#: STORA/core/whats_new.py:66
+#: STORA/core/whats_new.py:67
 msgid ""
 "After you scan a new product, the cursor waits in its quantity box, so you "
 "can type the count straight away."
@@ -367,14 +375,14 @@ msgstr ""
 "След сканиране на нов продукт курсорът остава в полето за количество и можете"
 " веднага да напишете бройката."
 
-#: STORA/core/whats_new.py:68
+#: STORA/core/whats_new.py:69
 msgid ""
 "Enter on the last box of a row takes you back to the search box for the next "
 "product."
 msgstr ""
 "Enter на последното поле в реда ви връща в търсачката за следващия продукт."
 
-#: STORA/core/whats_new.py:69
+#: STORA/core/whats_new.py:70
 msgid ""
 "The hidden character some barcode scanners send before every code no longer "
 "breaks the scan."
@@ -382,14 +390,14 @@ msgstr ""
 "Скритият символ, който някои баркод четци пращат пред всеки код, вече не "
 "обърква сканирането."
 
-#: STORA/core/whats_new.py:75
+#: STORA/core/whats_new.py:76
 msgid ""
 "The database is backed up to OneDrive automatically every hour, whenever "
 "something has changed."
 msgstr ""
 "Базата се архивира автоматично в OneDrive на всеки час, когато има промени."
 
-#: STORA/core/whats_new.py:81
+#: STORA/core/whats_new.py:82
 msgid ""
 "New \"All refunds\" list, showing whether the fiscal receipt of each refund "
 "was printed."
@@ -397,7 +405,7 @@ msgstr ""
 "Нов списък „Всички сторна“, който показва дали фискалният бон на всяко сторно"
 " е отпечатан."
 
-#: STORA/core/whats_new.py:82
+#: STORA/core/whats_new.py:83
 msgid ""
 "A refund whose fiscal receipt did not print now says why, and has a button to"
 " print it."
@@ -405,7 +413,7 @@ msgstr ""
 "Сторно, чийто фискален бон не е излязъл, вече показва причината и има бутон "
 "за отпечатване."
 
-#: STORA/core/whats_new.py:83
+#: STORA/core/whats_new.py:84
 msgid ""
 "X report now sends the fiscal device its own \"report without reset\" "
 "command."
@@ -413,7 +421,7 @@ msgstr ""
 "X отчетът вече праща към фискалния апарат неговата собствена команда „отчет "
 "без нулиране“."
 
-#: STORA/core/whats_new.py:89
+#: STORA/core/whats_new.py:90
 msgid ""
 "Deliveries, write-offs and scrap: up to 3 open at the same time. Switch "
 "between them with the 1/2/3 buttons next to the title."
@@ -421,14 +429,14 @@ msgstr ""
 "Доставка, изписване и брак: до 3 отворени едновременно. Превключвате между "
 "тях с бутоните 1/2/3 до заглавието."
 
-#: STORA/core/whats_new.py:91
+#: STORA/core/whats_new.py:92
 msgid ""
 "Closing a delivery or a sale that still has products in it now asks first."
 msgstr ""
 "Затваряне на доставка или продажба, в която има продукти, вече пита за "
 "потвърждение."
 
-#: STORA/core/whats_new.py:92
+#: STORA/core/whats_new.py:93
 msgid ""
 "Products added from an Excel import stay in the delivery after a failed save "
 "or a page reload."
@@ -436,7 +444,7 @@ msgstr ""
 "Продуктите от импорт от Excel остават в доставката след неуспешен запис или "
 "презареждане на страницата."
 
-#: STORA/core/whats_new.py:98
+#: STORA/core/whats_new.py:99
 msgid ""
 "Products: a \"Clear filters\" button, so a filter on a hidden column cannot "
 "hide products unnoticed."
@@ -444,14 +452,14 @@ msgstr ""
 "Продукти: бутон „Изчисти филтрите“, за да не може филтър на скрита колона "
 "незабелязано да крие продукти."
 
-#: STORA/core/whats_new.py:99
+#: STORA/core/whats_new.py:100
 msgid ""
 "Excel import: new VAT group column. Left empty, the product gets group Б."
 msgstr ""
 "Импорт от Excel: нова колона „ДДС група“. Ако е празна, продуктът получава "
 "група Б."
 
-#: STORA/core/whats_new.py:105
+#: STORA/core/whats_new.py:106
 msgid ""
 "Products: set an attribute (color, size...) for many selected products at "
 "once."
@@ -459,7 +467,7 @@ msgstr ""
 "Продукти: задаване на атрибут (цвят, размер...) на много избрани продукти "
 "наведнъж."
 
-#: STORA/core/whats_new.py:106
+#: STORA/core/whats_new.py:107
 msgid ""
 "Products: the actions for selected products fit on one row, and \"Load into\""
 " is a single menu."
@@ -467,7 +475,7 @@ msgstr ""
 "Продукти: действията за избраните продукти се събират на един ред, а „Зареди "
 "в“ е едно меню."
 
-#: STORA/core/whats_new.py:107
+#: STORA/core/whats_new.py:108
 msgid ""
 "Excel import: two new products with the same name or barcode in one file no "
 "longer stop the whole delivery."
@@ -475,7 +483,7 @@ msgstr ""
 "Импорт от Excel: два нови продукта с еднакво име или баркод в един файл вече "
 "не спират цялата доставка."
 
-#: STORA/core/whats_new.py:114
+#: STORA/core/whats_new.py:115
 msgid ""
 "Product attributes can be filled in from the Excel import and edited directly"
 " in the Products list."
@@ -538,7 +546,7 @@ msgid "Comment"
 msgstr "Коментар"
 
 #: STORA/deliveries/change_log.py:32 STORA/deliveries/models.py:130
-#: STORA/deliveries/templates/deliveries/delivery_history.html:44
+#: STORA/deliveries/templates/deliveries/delivery_history.html:41
 #: STORA/orders/models.py:117
 #: STORA/orders/templates/orders/_order_items_table.html:124
 #: STORA/orders/templates/orders/order_details.html:71
@@ -570,7 +578,7 @@ msgid "Delivery Price"
 msgstr "Дост. цена"
 
 #: STORA/deliveries/change_log.py:35 STORA/deliveries/models.py:145
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:974
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:976
 #: STORA/deliveries/templates/deliveries/delivery_details.html:153
 #: STORA/reports/templates/reports/expiring_report.html:88
 msgid "Expiry Date"
@@ -578,7 +586,7 @@ msgstr "Срок на годност"
 
 #: STORA/deliveries/change_log.py:36 STORA/deliveries/models.py:40
 #: STORA/deliveries/models.py:156
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:979
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:981
 #: STORA/deliveries/templates/deliveries/delivery_details.html:155
 msgid "Scrap Reason"
 msgstr "Причина за брак"
@@ -750,7 +758,7 @@ msgid "Delivery Item"
 msgstr "Артикул от доставка"
 
 #: STORA/deliveries/models.py:160
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1853
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1855
 #: STORA/deliveries/templates/deliveries/delivery_details.html:67
 #: STORA/deliveries/templates/deliveries/delivery_details.html:160
 msgid "Delivery Items"
@@ -1063,96 +1071,96 @@ msgstr "Прод. цена"
 msgid "Markup %%"
 msgstr "Надценка %%"
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:985
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:987
 msgid "No products added to this delivery yet."
 msgstr "Все още няма добавени продукти в тази доставка."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1052
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1054
 #: STORA/revisions/templates/revisions/revision_detail.html:257
 #: STORA/sales/templates/sales/sale_add.html:1131
 #: STORA/sales/templates/sales/sale_add.html:1171
 msgid "Select a line first (tap its row)."
 msgstr "Първо избери ред (цъкни върху него)."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1057
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1059
 msgid "Are you sure you want to delete this line?"
 msgstr "Сигурен ли си, че искаш да изтриеш този ред?"
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1058
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1060
 msgid "lines selected -- delete them all?"
 msgstr "реда са избрани -- да ги изтрия ли всичките?"
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1104
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1106
 msgid "Enter a discount value greater than 0."
 msgstr "Въведи стойност на отстъпката, по-голяма от 0."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1110
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1112
 msgid "No rows to apply a discount to."
 msgstr "Няма редове, към които да се приложи отстъпка."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1116
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1118
 msgid "Percentage discount must be less than 100."
 msgstr "Процентната отстъпка трябва да е по-малка от 100."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1137
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1139
 msgid "Add a price to the affected row(s) first."
 msgstr "Първо въведи цена на засегнатите редове."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1141
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1143
 msgid "Discount amount is larger than the total it would be applied to."
 msgstr "Сумата на отстъпката е по-голяма от сумата, към която се прилага."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1291
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1293
 msgid "No orders found."
 msgstr "Няма намерени заявки."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1298
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1300
 msgid "items"
 msgstr "артикула"
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1336
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1338
 msgid "Could not load that order (network error)."
 msgstr "Заявката не можа да бъде заредена (мрежова грешка)."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1341
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1343
 msgid "Loading…"
 msgstr "Зареждане…"
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1349
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1351
 msgid "Could not load orders (network error)."
 msgstr "Заявките не можаха да бъдат заредени (мрежова грешка)."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1379
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1381
 msgid "Choose a file first."
 msgstr "Първо избери файл."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1383
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1385
 msgid "Importing…"
 msgstr "Импортиране…"
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1396
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1398
 msgid "Import failed."
 msgstr "Импортът е неуспешен."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1436
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1438
 msgid "row(s) loaded into the grid."
 msgstr "ред(а) заредени в таблицата."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1437
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1439
 msgid "skipped (already exist):"
 msgstr "пропуснати (вече съществуват):"
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1439
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1441
 msgid "Nothing to import."
 msgstr "Няма нищо за импортиране."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1447
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1449
 msgid "Import failed (network error)."
 msgstr "Импортът е неуспешен (мрежова грешка)."
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1485
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1661
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1805
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1487
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1663
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1807
 #: STORA/deliveries/templates/deliveries/delivery_add.html:184
 #: STORA/deliveries/templates/deliveries/delivery_edit.html:153
 #: STORA/products/templates/products/_recipe_formset.html:223
@@ -1164,11 +1172,11 @@ msgstr "Импортът е неуспешен (мрежова грешка)."
 msgid "No matches"
 msgstr "Няма съвпадения"
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1813
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1815
 msgid "exp."
 msgstr "годен до"
 
-#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1813
+#: STORA/deliveries/templates/deliveries/_delivery_items_table.html:1815
 msgid "qty"
 msgstr "к-во"
 
@@ -1388,7 +1396,7 @@ msgid "Save Changes"
 msgstr "Запази промените"
 
 #: STORA/deliveries/templates/deliveries/delivery_history.html:4
-#: STORA/deliveries/templates/deliveries/delivery_history.html:50
+#: STORA/deliveries/templates/deliveries/delivery_history.html:47
 #: STORA/products/templates/products/product_history.html:4
 msgid "History"
 msgstr "История"
@@ -1398,11 +1406,11 @@ msgstr "История"
 msgid "Edit history of #%(pk)s"
 msgstr "История на редакциите на #%(pk)s"
 
-#: STORA/deliveries/templates/deliveries/delivery_history.html:29
+#: STORA/deliveries/templates/deliveries/delivery_history.html:26
 msgid "Back"
 msgstr "Назад"
 
-#: STORA/deliveries/templates/deliveries/delivery_history.html:41
+#: STORA/deliveries/templates/deliveries/delivery_history.html:38
 #: STORA/orders/templates/orders/order_list.html:72
 #: STORA/products/templates/products/product_history.html:47
 #: STORA/products/templates/products/product_history.html:87
@@ -1413,31 +1421,31 @@ msgstr "Назад"
 msgid "Date"
 msgstr "Дата"
 
-#: STORA/deliveries/templates/deliveries/delivery_history.html:42
+#: STORA/deliveries/templates/deliveries/delivery_history.html:39
 #: STORA/products/templates/products/product_history.html:91
 msgid "Changed By"
 msgstr "Променено от"
 
-#: STORA/deliveries/templates/deliveries/delivery_history.html:43
+#: STORA/deliveries/templates/deliveries/delivery_history.html:40
 msgid "What changed"
 msgstr "Какво е сменено"
 
-#: STORA/deliveries/templates/deliveries/delivery_history.html:45
+#: STORA/deliveries/templates/deliveries/delivery_history.html:42
 #: STORA/products/templates/products/product_history.html:88
 msgid "Field"
 msgstr "Поле"
 
-#: STORA/deliveries/templates/deliveries/delivery_history.html:46
+#: STORA/deliveries/templates/deliveries/delivery_history.html:43
 #: STORA/products/templates/products/product_history.html:89
 msgid "Old Value"
 msgstr "Стара стойност"
 
-#: STORA/deliveries/templates/deliveries/delivery_history.html:47
+#: STORA/deliveries/templates/deliveries/delivery_history.html:44
 #: STORA/products/templates/products/product_history.html:90
 msgid "New Value"
 msgstr "Нова стойност"
 
-#: STORA/deliveries/templates/deliveries/delivery_history.html:48
+#: STORA/deliveries/templates/deliveries/delivery_history.html:45
 msgid "No recorded edits."
 msgstr "Няма записани редакции."
 
@@ -1532,7 +1540,7 @@ msgstr "Добави нова причина за брак"
 msgid "No scrap reasons found."
 msgstr "Няма намерени причини за брак."
 
-#: STORA/deliveries/views.py:313
+#: STORA/deliveries/views.py:315
 #, python-format
 msgid ""
 "Could not create the new product \"%(name)s\" -- its name, code or barcode is"
@@ -1543,7 +1551,7 @@ msgstr ""
 "баркодът му вероятно вече се ползват от друг продукт или от друг ред на тази "
 "доставка. Нищо не е запазено: махни или поправи този ред и опитай пак."
 
-#: STORA/deliveries/views.py:420 STORA/products/views.py:854
+#: STORA/deliveries/views.py:422 STORA/products/views.py:854
 #: STORA/products/views.py:941
 msgid ""
 "Saving failed due to an unexpected error. Nothing was lost -- your entered "
@@ -1554,15 +1562,15 @@ msgstr ""
 "въведеното от вас е все още по-долу. Опитайте отново, или се обърнете към "
 "администратор, ако продължава да се случва."
 
-#: STORA/deliveries/views.py:533
+#: STORA/deliveries/views.py:535
 msgid "No file was uploaded."
 msgstr "Не е качен файл."
 
-#: STORA/deliveries/views.py:579 STORA/sales/views.py:455
+#: STORA/deliveries/views.py:581 STORA/sales/views.py:455
 msgid "Invalid tab."
 msgstr "Невалиден таб."
 
-#: STORA/deliveries/views.py:745
+#: STORA/deliveries/views.py:747
 msgid ""
 "Saving failed due to an unexpected error. Nothing was lost -- your edits are "
 "still below. Please try again, or contact the administrator if it keeps "
@@ -1914,8 +1922,8 @@ msgstr ""
 msgid "Pick a supplier, position, and period first."
 msgstr "Първо избери доставчик, позиция и период."
 
-#: STORA/orders/views.py:365 STORA/reports/views.py:544
-#: STORA/reports/views.py:591
+#: STORA/orders/views.py:365 STORA/reports/views.py:545
+#: STORA/reports/views.py:592
 msgid "AI mode is not set up yet -- ANTHROPIC_API_KEY is missing from .env."
 msgstr "AI режимът още не е настроен -- липсва ANTHROPIC_API_KEY в .env."
 
@@ -2143,7 +2151,7 @@ msgstr "Покажи изтритите"
 msgid "No price lists yet."
 msgstr "Все още няма ценови листи."
 
-#: STORA/pricelists/views.py:136
+#: STORA/pricelists/views.py:137
 #, python-format
 msgid ""
 "%(count)s product added. Set a discount or a fixed price for it, then Save."
@@ -2156,7 +2164,7 @@ msgstr[1] ""
 "Добавени са %(count)s продукта. Задай отстъпка или фиксирана цена на всеки и "
 "запиши."
 
-#: STORA/pricelists/views.py:173 STORA/pricelists/views.py:217
+#: STORA/pricelists/views.py:174 STORA/pricelists/views.py:218
 msgid ""
 "Saving failed due to an unexpected error. Nothing was lost -- your rules are "
 "still below. Please try again, or contact the administrator if it keeps "
@@ -2166,17 +2174,17 @@ msgstr ""
 " ви са все още по-долу. Опитайте отново, или се обърнете към администратор, "
 "ако продължава да се случва."
 
-#: STORA/pricelists/views.py:280
+#: STORA/pricelists/views.py:281
 msgctxt "price list status"
 msgid "Active"
 msgstr "Активна"
 
-#: STORA/pricelists/views.py:281
+#: STORA/pricelists/views.py:282
 msgctxt "price list status"
 msgid "Upcoming"
 msgstr "Предстояща"
 
-#: STORA/pricelists/views.py:282
+#: STORA/pricelists/views.py:283
 msgctxt "price list status"
 msgid "Expired"
 msgstr "Изтекла"
@@ -3962,28 +3970,28 @@ msgstr "Няма движение на стоки за избрания пери
 msgid "Stock Balance"
 msgstr "Салдо на наличности"
 
-#: STORA/reports/views.py:167
+#: STORA/reports/views.py:168
 msgid "Not refunded"
 msgstr "Без сторно"
 
-#: STORA/reports/views.py:167
+#: STORA/reports/views.py:168
 msgid "Fully refunded"
 msgstr "Изцяло сторнирана"
 
-#: STORA/reports/views.py:167
+#: STORA/reports/views.py:168
 msgid "Partially refunded"
 msgstr "Частично сторнирана"
 
-#: STORA/reports/views.py:538
+#: STORA/reports/views.py:539
 msgid "Type a question first."
 msgstr "Първо напиши въпрос."
 
-#: STORA/reports/views.py:549
+#: STORA/reports/views.py:550
 #, python-format
 msgid "Something went wrong talking to the AI: %(error)s"
 msgstr "Възникна грешка при връзката с AI: %(error)s"
 
-#: STORA/reports/views.py:594
+#: STORA/reports/views.py:595
 #, python-format
 msgid "Regenerate failed: %(error)s"
 msgstr "Обновяването е неуспешно: %(error)s"
@@ -4244,21 +4252,21 @@ msgstr "Преброени артикули"
 msgid "No revisions yet."
 msgstr "Все още няма ревизии."
 
-#: STORA/revisions/views.py:163 STORA/revisions/views.py:176
-#: STORA/revisions/views.py:198 STORA/revisions/views.py:213
-#: STORA/revisions/views.py:233
+#: STORA/revisions/views.py:164 STORA/revisions/views.py:177
+#: STORA/revisions/views.py:199 STORA/revisions/views.py:214
+#: STORA/revisions/views.py:234
 msgid "This revision is no longer open."
 msgstr "Тази ревизия вече не е отворена."
 
-#: STORA/revisions/views.py:171 STORA/revisions/views.py:206
+#: STORA/revisions/views.py:172 STORA/revisions/views.py:207
 msgid "Invalid quantity."
 msgstr "Невалидно количество."
 
-#: STORA/revisions/views.py:208
+#: STORA/revisions/views.py:209
 msgid "Quantity cannot be negative."
 msgstr "Количеството не може да е отрицателно."
 
-#: STORA/revisions/views.py:238
+#: STORA/revisions/views.py:239
 msgid "That row is already gone."
 msgstr "Този ред вече е премахнат."
 

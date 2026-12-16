@@ -110,7 +110,7 @@ class DeliveriesReportViewTests(TestCase):
         self.assertEqual(row['supplier'], 'Supplier A')
         self.assertEqual(row['document_type'], 'Invoice')
         self.assertEqual(row['document_number'], 'INV-200')
-        self.assertEqual(row['document_date'], timezone.localdate().isoformat())
+        self.assertEqual(row['document_date'], timezone.localdate().strftime('%d.%m.%Y'))
         self.assertIn('time_of_delivery', row)
         self.assertIn('view_url', row)
 

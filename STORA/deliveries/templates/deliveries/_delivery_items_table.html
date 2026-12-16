@@ -971,8 +971,10 @@ document.addEventListener('DOMContentLoaded', function () {
             editor: numberEditor, editorParams: {step: 0.1}, formatter: percentFormatter,
         },
         {
+            // Value stays ISO (the date <input> editor needs it); shown
+            // day.month.year like every other date.
             title: '{% translate "Expiry Date" %}', field: 'expiry_date', width: 130,
-            editor: dateEditor,
+            editor: dateEditor, formatter: dmyDateFormatter,
         },
         {% if is_scrap %}
         {
@@ -1810,7 +1812,7 @@ document.addEventListener('DOMContentLoaded', function () {
             data.results.forEach(function (batch) {
                 var row = document.createElement('div');
                 row.className = 'global-search-result';
-                row.textContent = batch.internal_code + ' — ' + batch.name + ' ({% translate "exp." %} ' + batch.expiry_date + ', {% translate "qty" %} ' + batch.delivery_quantity + ')';
+                row.textContent = batch.internal_code + ' — ' + batch.name + ' ({% translate "exp." %} ' + formatDmyDate(batch.expiry_date) + ', {% translate "qty" %} ' + batch.delivery_quantity + ')';
                 row.addEventListener('click', function () { selectBatch(batch); });
                 batchResultsBox.appendChild(row);
             });

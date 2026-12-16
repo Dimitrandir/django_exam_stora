@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import DeleteView, DetailView, ListView
 
+from STORA.core.utils import format_date, format_datetime
 from STORA.core.mixins import StaffPermissionRequiredMixin
 from STORA.deliveries.models import DeliveryAttributes, DeliveryItems
 from STORA.products.models import Product, ProductAttribute
@@ -147,7 +148,7 @@ class SalesReportView(StaffPermissionRequiredMixin, ReportsBaseView):
             local_time = timezone.localtime(sale.time_of_sale)
             sales_data.append({
                 'id': sale.pk,
-                'date': local_time.strftime('%Y-%m-%d'),
+                'date': format_date(local_time),
                 'time': local_time.strftime('%H:%M'),
                 'cashier': str(sale.cashier),
                 # Nullable on the model (a sale from before the checkout
@@ -222,14 +223,14 @@ class DeliveriesReportView(StaffPermissionRequiredMixin, ReportsBaseView):
         deliveries_data = [
             {
                 'id': delivery.pk,
-                'time_of_delivery': timezone.localtime(delivery.time_of_delivery).strftime('%Y-%m-%d %H:%M'),
+                'time_of_delivery': format_datetime(delivery.time_of_delivery),
                 # document_type/supplier are both None for Write-off/Scrap
                 # (no incoming document to classify, no source supplier) --
                 # this view used to assume Delivery-only and crashed on
                 # either being unset.
                 'document_type': delivery.document_type.name if delivery.document_type else '',
                 'document_number': delivery.document_number or '',
-                'document_date': delivery.document_date.isoformat() if delivery.document_date else '',
+                'document_date': format_date(delivery.document_date),
                 'supplier': delivery.supplier.name if delivery.supplier else '',
                 'comment': delivery.comment or '',
                 'total_amount': float(delivery.total_amount or 0),
@@ -422,7 +423,7 @@ class ExpiringProductsReportView(LoginRequiredMixin, StaffPermissionRequiredMixi
                 'name': batch.delivery_item.name,
                 'category': batch.delivery_item.category.name if batch.delivery_item.category else '',
                 'quantity': float(batch.delivery_quantity),
-                'expiry_date': batch.expiry_date.isoformat(),
+                'expiry_date': format_date(batch.expiry_date),
                 'days_left': (batch.expiry_date - today).days,
                 'view_url': reverse('delivery_details', args=[batch.delivery_id]),
                 **flatten_product_attributes(batch.delivery_item, product_attributes),

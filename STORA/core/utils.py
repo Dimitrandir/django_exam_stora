@@ -114,3 +114,26 @@ def build_restore_formset_data(formset_prefix: str, formset_initial: list[dict])
             restore_post_data[f'{formset_prefix}-{index}-{field_name}'] = value
 
     return restore_post_data
+
+# Dates are shown day.month.year everywhere in the app (asked by the user,
+# 2026-12-16). Use these for every date that goes into a page / table's
+# data -- NOT for values a date <input> or URL needs (those stay ISO).
+DATE_DISPLAY_FORMAT = '%d.%m.%Y'
+DATETIME_DISPLAY_FORMAT = '%d.%m.%Y %H:%M'
+
+
+def format_date(value):
+    """date / datetime -> '16.12.2026' ('' for None)."""
+    if value is None:
+        return ''
+    return value.strftime(DATE_DISPLAY_FORMAT)
+
+
+def format_datetime(value):
+    """Aware datetime -> '16.12.2026 13:05' in local time ('' for None)."""
+    if value is None:
+        return ''
+    from django.utils import timezone
+    if timezone.is_aware(value):
+        value = timezone.localtime(value)
+    return value.strftime(DATETIME_DISPLAY_FORMAT)

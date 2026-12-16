@@ -803,7 +803,7 @@ class DeliveryDetailViewItemsDataTests(TestCase):
         self.assertEqual(row['total_without_vat'], 50.0)
         self.assertEqual(row['sell_price'], 20.0)
         self.assertEqual(row['markup_percent'], 66.7)
-        self.assertEqual(row['expiry_date'], '2026-12-31')
+        self.assertEqual(row['expiry_date'], '31.12.2026')
 
     def test_page_shows_the_document_it_came_with(self):
         response = self.client.get(reverse('delivery_details', args=[self.delivery.pk]))

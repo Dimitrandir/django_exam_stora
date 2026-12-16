@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from django.views.generic import ListView
 
+from STORA.core.utils import format_datetime
 from STORA.core.mixins import StaffPermissionRequiredMixin
 from STORA.products.models import Barcode, Product
 from STORA.revisions.models import RevisionAttributes, RevisionItems
@@ -316,9 +317,9 @@ class RevisionListView(LoginRequiredMixin, StaffPermissionRequiredMixin, ListVie
                 'name': revision.name,
                 'status': revision.get_status_display(),
                 'started_by': str(revision.started_by),
-                'started_at': revision.started_at.strftime('%Y-%m-%d %H:%M'),
+                'started_at': format_datetime(revision.started_at),
                 'completed_by': str(revision.completed_by) if revision.completed_by else '',
-                'completed_at': revision.completed_at.strftime('%Y-%m-%d %H:%M') if revision.completed_at else '',
+                'completed_at': format_datetime(revision.completed_at),
                 'item_count': revision.item_count,
                 'view_url': reverse('revision_view', kwargs={'pk': revision.pk}),
             }

@@ -20,6 +20,8 @@ import logging
 from STORA.core.mixins import StaffPermissionRequiredMixin
 from STORA.core.session_service import NEW_PRODUCT_STATE_FIELDS, extract_formset_state
 from STORA.core.utils import (
+    format_date,
+    format_datetime,
     build_cashier_operation_state,
     build_restore_formset_data,
     get_cashier_operation_type,
@@ -643,7 +645,7 @@ class DeliveryDetailView(LoginRequiredMixin, StaffPermissionRequiredMixin, Detai
             'total_without_vat': float((qty * without_vat).quantize(Decimal('0.01'))),
             'sell_price': float(sell_price),
             'markup_percent': float(markup.quantize(Decimal('0.1'))),
-            'expiry_date': item.expiry_date.isoformat() if item.expiry_date else '',
+            'expiry_date': format_date(item.expiry_date),
             'scrap_reason_name': item.scrap_reason.name if item.scrap_reason else '',
         }
 
@@ -662,7 +664,7 @@ class DeliveryChangeHistoryView(LoginRequiredMixin, StaffPermissionRequiredMixin
         entries = self.object.change_log.select_related('changed_by')
         context['changes_data'] = [
             {
-                'date': timezone.localtime(entry.changed_at).strftime('%Y-%m-%d %H:%M'),
+                'date': format_datetime(entry.changed_at),
                 'changed_by': str(entry.changed_by) if entry.changed_by else '',
                 'action': str(entry.get_action_display()),
                 'item': entry.item_label,

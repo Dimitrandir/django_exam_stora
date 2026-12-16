@@ -20,6 +20,7 @@ WHATS_NEW = [
     {
         'date': date(2026, 12, 16),
         'points': [
+            _('Dates are now shown everywhere as day.month.year (16.12.2026). Tables still sort them by date.'),
             _('A delivery now shows the document it came with: type, number and date.'),
             _('Edits to a delivery, write-off or scrap are now recorded: who changed what and when. A History '
               'button appears on the delivery once it has been edited.'),

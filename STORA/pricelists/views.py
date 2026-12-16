@@ -15,6 +15,7 @@ from django.utils.translation import gettext as _, ngettext, pgettext_lazy
 from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import ListView
 
+from STORA.core.utils import format_date
 from STORA.core.mixins import StaffPermissionRequiredMixin
 from STORA.products.models import Category, Product, Suppliers
 from STORA.pricelists.forms import PriceListForm
@@ -309,8 +310,8 @@ class PriceListListView(LoginRequiredMixin, StaffPermissionRequiredMixin, ListVi
                 'id': price_list.pk,
                 'name': price_list.name,
                 'priority': price_list.priority,
-                'start_date': price_list.start_date.isoformat(),
-                'end_date': price_list.end_date.isoformat(),
+                'start_date': format_date(price_list.start_date),
+                'end_date': format_date(price_list.end_date),
                 # Code drives the colour, 'status' is the translated label
                 # the grid shows/filters on.
                 'status_code': _price_list_status(price_list, today),

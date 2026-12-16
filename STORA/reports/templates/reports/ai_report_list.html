@@ -30,8 +30,8 @@
                     <tr>
                         <td><a href="{% url 'ai_report_detail' ai_report.pk %}">{{ ai_report.prompt|truncatechars:100 }}</a></td>
                         <td>{{ ai_report.created_by|default:'—' }}</td>
-                        <td>{{ ai_report.created_at|date:"Y-m-d H:i" }}</td>
-                        <td>{{ ai_report.last_regenerated_at|date:"Y-m-d H:i"|default:'—' }}</td>
+                        <td>{{ ai_report.created_at|date:"d.m.Y H:i" }}</td>
+                        <td>{{ ai_report.last_regenerated_at|date:"d.m.Y H:i"|default:'—' }}</td>
                         <td class="text-end">
                             <a href="{% url 'ai_report_delete' ai_report.pk %}" class="btn btn-outline-danger btn-sm">{% translate "Delete" %}</a>
                         </td>

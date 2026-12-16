@@ -61,7 +61,7 @@
     <h3>{% translate "Recent Activity:" %}</h3>
     <ul>
         {% for event in recent_events %}
-            <li>{{ event.date|date:"Y-m-d H:i" }} &mdash; {{ event.event_type }}: {{ event.quantity_change|quantity_display:product.unit_type }}</li>
+            <li>{{ event.date|date:"d.m.Y H:i" }} &mdash; {{ event.event_type }}: {{ event.quantity_change|quantity_display:product.unit_type }}</li>
         {% empty %}
             <li>{% translate "No sales or deliveries yet." %}</li>
         {% endfor %}

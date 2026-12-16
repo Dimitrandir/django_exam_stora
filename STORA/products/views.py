@@ -27,7 +27,7 @@ from django.views.generic import CreateView, ListView, DetailView, UpdateView, D
 
 from STORA.core.mixins import StaffPermissionRequiredMixin
 from STORA.core.session_service import get_cashier_operation_state
-from STORA.core.utils import dispatch_task, multi_token_icontains_q
+from STORA.core.utils import dispatch_task, format_datetime, multi_token_icontains_q
 from STORA.core.whats_new import whats_new_for_display
 from STORA.deliveries.models import DeliveryAttributes, DeliveryItems, DeliveryItemRemoval
 from STORA.revisions.models import RevisionAttributes, RevisionItems
@@ -601,7 +601,7 @@ class ProductHistoryView(LoginRequiredMixin, StaffPermissionRequiredMixin, Detai
         context['events'] = events
         context['events_data'] = [
             {
-                'date': event['date'].strftime('%Y-%m-%d %H:%M'),
+                'date': format_datetime(event['date']),
                 'event_type': event['event_type'],
                 'quantity_change': float(event['quantity_change']),
                 'unit_price': float(event['unit_price']) if event['unit_price'] is not None else None,
@@ -617,7 +617,7 @@ class ProductHistoryView(LoginRequiredMixin, StaffPermissionRequiredMixin, Detai
         ).select_related('changed_by')
         context['changes_data'] = [
             {
-                'date': change.changed_at.strftime('%Y-%m-%d %H:%M'),
+                'date': format_datetime(change.changed_at),
                 'field_name': change.field_name,
                 'old_value': change.old_value,
                 'new_value': change.new_value,
