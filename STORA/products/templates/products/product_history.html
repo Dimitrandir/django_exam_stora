@@ -22,7 +22,7 @@
 </form>
 
 {{ events_data|json_script:"history-table-data" }}
-<div id="history-table-card" class="data-table-card">
+<div id="history-table-card" class="data-table-card data-table-card--links">
     <div id="history-table" class="table-sm"></div>
 </div>
 
@@ -73,6 +73,13 @@ document.addEventListener('DOMContentLoaded', function () {
         {title: '{% translate "Supplier" %}', field: 'supplier', width: 180},
         {title: '{% translate "Cashier" %}', field: 'cashier', width: 200},
     ], {placeholder: '{% blocktranslate with name=product.name|escapejs %}No sales or deliveries for {{ name }} in this period.{% endblocktranslate %}'});
+
+    // Click a row to open the sale / delivery / revision behind it.
+    table.on('rowClick', function (e, row) {
+        if (e.target.closest('.tabulator-header')) return;
+        var url = row.getData().view_url;
+        if (url) window.location = url;
+    });
 
     attachTableExportToToolbar(table, '#history-table-card', 'product-history.xlsx', 'History');
 

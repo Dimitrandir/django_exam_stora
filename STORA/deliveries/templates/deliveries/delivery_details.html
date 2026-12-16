@@ -22,6 +22,24 @@
     </header>
 
     <section class="delivery-summary">
+        {% if delivery.document_type %}
+        <div class="summary-item">
+            <strong>{% translate "Document Type:" %}</strong>
+            <span>{{ delivery.document_type.name }}</span>
+        </div>
+        {% endif %}
+        {% if delivery.document_number %}
+        <div class="summary-item">
+            <strong>{% translate "Document Number:" %}</strong>
+            <span>{{ delivery.document_number }}</span>
+        </div>
+        {% endif %}
+        {% if delivery.document_date %}
+        <div class="summary-item">
+            <strong>{% translate "Document Date:" %}</strong>
+            <span>{{ delivery.document_date|date:"d.m.Y" }}</span>
+        </div>
+        {% endif %}
         {% if delivery.supplier %}
         <div class="summary-item">
             <strong>{% translate "Supplier:" %}</strong>

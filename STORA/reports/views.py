@@ -23,6 +23,17 @@ from STORA.reports.services import stock_as_of, stock_movement_totals
 from STORA.sales.models import SaleAttributes, SaleItems, RefundItems
 
 
+def product_history_url(user, product, start_date, end_date):
+    """Link from a product row in a report to that product's History page,
+    already filtered to the report's own period -- so a click shows exactly
+    the sales/deliveries/revisions behind the numbers in the row. Empty when
+    the user may not open the History page (the row just isn't clickable)."""
+    if not user.has_perm('products.view_product'):
+        return ''
+    query = urlencode({'start_date': start_date.isoformat(), 'end_date': end_date.isoformat()})
+    return f"{reverse('product_history', args=[product.pk])}?{query}"
+
+
 class ReportsBaseView(LoginRequiredMixin, View):
     def get_default_period(self):
         end_date = timezone.localdate()
@@ -284,6 +295,9 @@ class StockAsOfDateReportView(LoginRequiredMixin, StaffPermissionRequiredMixin, 
                 'unit_type': row['product'].get_unit_type_display(),
                 'quantity_as_of': float(row['quantity_as_of']),
                 'current_quantity': float(row['current_quantity']),
+                # What happened between the chosen date and today -- the
+                # movements that explain "as of" vs. current.
+                'view_url': product_history_url(request.user, row['product'], as_of_date, timezone.localdate()),
                 **flatten_product_attributes(row['product'], product_attributes),
             }
             for row in rows
@@ -355,6 +369,7 @@ class StockBalanceReportView(StaffPermissionRequiredMixin, ReportsBaseView):
                     float(row['closing_purchase_value_no_vat'])
                     if row['closing_purchase_value_no_vat'] is not None else None
                 ),
+                'view_url': product_history_url(request.user, row['product'], start_date, end_date),
                 **flatten_product_attributes(row['product'], product_attributes),
             }
             for row in rows
@@ -483,6 +498,7 @@ class SalesQuantityReportView(StaffPermissionRequiredMixin, ReportsBaseView):
                 'refunded_amount': float(refunded_amount),
                 # Net revenue -- what was sold minus what was handed back.
                 'total_amount': float(sold_amount - refunded_amount),
+                'view_url': product_history_url(request.user, product, start_date, end_date),
                 **flatten_product_attributes(product, product_attributes),
             })
 

@@ -727,6 +727,31 @@ class StockBalanceReportViewTests(TestCase):
         self.assertIn(color, response.context['product_attributes'])
 
 
+    def test_rows_link_to_product_history_for_the_same_period(self):
+        product = Product.objects.create(
+            internal_code='BALLINK', name='Balance Link', sell_price=Decimal('2.00'), quantity=Decimal('0'),
+        )
+        invoice_type, _created = DocumentType.objects.get_or_create(name='Invoice')
+        delivery = DeliveryAttributes.objects.create(
+            receiver=self.manager, document_type=invoice_type, document_date=self.today,
+        )
+        DeliveryItems.objects.create(
+            delivery=delivery, delivery_item=product, delivery_quantity=Decimal('3'),
+            price_at_delivery=Decimal('1.00'),
+        )
+        start = self.today - timezone.timedelta(days=7)
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('stock_balance_report'), {
+            'start_date': start.isoformat(), 'end_date': self.today.isoformat(),
+        })
+        row = next(r for r in response.context['stock_data'] if r['code'] == 'BALLINK')
+        self.assertEqual(
+            row['view_url'],
+            f"{reverse('product_history', args=[product.pk])}"
+            f"?start_date={start.isoformat()}&end_date={self.today.isoformat()}",
+        )
+
+
 class StockMovementValuationTests(TestCase):
     """Closing-stock valuation columns on stock_movement_totals -- sell
     value (reconstructed catalog price as of end_date, since sell_price

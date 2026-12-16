@@ -4332,3 +4332,6 @@ body.pos-compact-nav.pos-nav-open nav.navbar {
 .fiscal-page > .fiscal-status {
     margin: 0 0 1.25rem;
 }
+
+/* Tables whose rows open the record behind them (row click) -- show it. */
+.data-table-card--links .tabulator-tableholder .tabulator-row { cursor: pointer; }

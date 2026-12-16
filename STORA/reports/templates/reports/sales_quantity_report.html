@@ -41,7 +41,7 @@
         </header>
 
         {{ sales_quantity_data|json_script:"sales-quantity-table-data" }}
-        <div id="sales-quantity-table-card" class="data-table-card tabulator-classic">
+        <div id="sales-quantity-table-card" class="data-table-card data-table-card--links tabulator-classic">
             <div id="sales-quantity-table" class="tabulator-classic"></div>
         </div>
     </section>
@@ -97,6 +97,13 @@ document.addEventListener('DOMContentLoaded', function () {
         {title: '{{ attribute.name|escapejs }}', field: 'attribute_{{ attribute.pk }}', width: 120, visible: false},
         {% endfor %}
     ], {placeholder: '{% translate "No sales found for the selected period." %}'});
+
+    // Click a product row to open its History for the same period.
+    table.on('rowClick', function (e, row) {
+        if (e.target.closest('.tabulator-header')) return;
+        var url = row.getData().view_url;
+        if (url) window.location = url;
+    });
 
     attachTableExportToToolbar(table, '#sales-quantity-table-card', 'sales_quantity_report.xlsx', '{% translate "Sales Quantity" %}');
     attachTableFocusToggle(table, '#sales-quantity-table-card');

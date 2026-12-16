@@ -42,7 +42,7 @@
         </header>
 
         {{ stock_data|json_script:"stock-balance-table-data" }}
-        <div id="stock-balance-table-card" class="data-table-card tabulator-classic">
+        <div id="stock-balance-table-card" class="data-table-card data-table-card--links tabulator-classic">
             <div id="stock-balance-table" class="tabulator-classic"></div>
         </div>
         <p class="text-muted small mt-2 mb-0">
@@ -148,6 +148,13 @@ document.addEventListener('DOMContentLoaded', function () {
     // column at once, not a stale measurement.
     table.on('tableBuilt', function () {
         table.redraw(true);
+    });
+
+    // Click a product row to open its History for the same period.
+    table.on('rowClick', function (e, row) {
+        if (e.target.closest('.tabulator-header')) return;
+        var url = row.getData().view_url;
+        if (url) window.location = url;
     });
 
     attachTableExportToToolbar(table, '#stock-balance-table-card', 'stock_balance_report.xlsx', '{% translate "Stock Balance" %}');

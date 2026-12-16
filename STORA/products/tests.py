@@ -504,6 +504,15 @@ class ProductHistoryViewTests(TestCase):
         self.assertEqual(delivery_event['quantity_change'], 10)
         self.assertEqual(delivery_event['supplier'], self.supplier)
 
+    def test_history_rows_link_to_the_sale_and_delivery(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('product_history', kwargs={'pk': self.product.pk}))
+        urls = {row['event_type']: row['view_url'] for row in response.context['events_data']}
+        sale = SaleItems.objects.get(sale_item=self.product).sale
+        delivery = DeliveryItems.objects.get(delivery_item=self.product).delivery
+        self.assertEqual(urls['Sale'], reverse('sale_details', args=[sale.pk]))
+        self.assertEqual(urls['Delivery'], reverse('delivery_details', args=[delivery.pk]))
+
     def test_history_shows_write_off_as_negative_event_not_positive_delivery(self):
         # Regression: delivery_quantity is always stored positive (see
         # DeliveryItems.save()) -- a write-off used to show up here as a

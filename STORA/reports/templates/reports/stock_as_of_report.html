@@ -37,7 +37,7 @@
         </header>
 
         {{ stock_data|json_script:"stock-as-of-table-data" }}
-        <div id="stock-as-of-table-card" class="data-table-card tabulator-classic">
+        <div id="stock-as-of-table-card" class="data-table-card data-table-card--links tabulator-classic">
             <div id="stock-as-of-table" class="tabulator-classic"></div>
         </div>
     </section>
@@ -76,6 +76,13 @@ document.addEventListener('DOMContentLoaded', function () {
         {title: '{{ attribute.name|escapejs }}', field: 'attribute_{{ attribute.pk }}', width: 120, visible: false},
         {% endfor %}
     ], {placeholder: '{% translate "No products found." %}'});
+
+    // Click a product row to open its History for the same period.
+    table.on('rowClick', function (e, row) {
+        if (e.target.closest('.tabulator-header')) return;
+        var url = row.getData().view_url;
+        if (url) window.location = url;
+    });
 
     attachTableExportToToolbar(table, '#stock-as-of-table-card', 'stock_as_of_report.xlsx', 'Stock');
     attachTableFocusToggle(table, '#stock-as-of-table-card');

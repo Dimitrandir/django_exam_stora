@@ -755,6 +755,12 @@ class DeliveryDetailViewItemsDataTests(TestCase):
         self.assertEqual(row['markup_percent'], 66.7)
         self.assertEqual(row['expiry_date'], '2026-12-31')
 
+    def test_page_shows_the_document_it_came_with(self):
+        response = self.client.get(reverse('delivery_details', args=[self.delivery.pk]))
+        self.assertContains(response, 'DET-1')
+        self.assertContains(response, 'Invoice')
+        self.assertContains(response, '20.04.2026')
+
     def test_items_data_without_tax_group_mirrors_with_vat_price(self):
         untaxed = Product.objects.create(
             internal_code='DET002', name='Untaxed Detail Product', delivery_price=Decimal('5.00'),

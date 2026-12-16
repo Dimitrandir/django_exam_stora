@@ -18,6 +18,15 @@ RECENT_DAYS = 7
 
 WHATS_NEW = [
     {
+        'date': date(2026, 12, 16),
+        'points': [
+            _('A delivery now shows the document it came with: type, number and date.'),
+            _('In a product\'s History, click a row to open the sale, delivery or revision behind it.'),
+            _('In the Stock Balance, Stock as of Date and Sales Quantity reports, click a product row to open '
+              'its History for the same period.'),
+        ],
+    },
+    {
         'date': date(2026, 11, 26),
         'points': [
             _('Barcode scanners that end a code with Tab instead of Enter now work everywhere, even when the cursor '

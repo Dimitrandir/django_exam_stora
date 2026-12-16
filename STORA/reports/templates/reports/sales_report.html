@@ -41,7 +41,7 @@
         </header>
 
         {{ sales_data|json_script:"sales-table-data" }}
-        <div id="sales-table-card" class="data-table-card tabulator-classic">
+        <div id="sales-table-card" class="data-table-card data-table-card--links tabulator-classic">
             <div id="sales-table" class="tabulator-classic"></div>
         </div>
         <p class="text-muted small mt-2 mb-0">{% translate "Click a row to open that sale." %}</p>

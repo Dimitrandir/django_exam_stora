@@ -522,9 +522,18 @@ class ProductHistoryView(LoginRequiredMixin, StaffPermissionRequiredMixin, Detai
             original_delivery_time__date__range=(start_date, end_date),
         ).select_related('supplier', 'removed_by')
 
+        # Each row links to the operation behind it (sale / delivery /
+        # revision) -- only when the user may open that page, otherwise the
+        # click would just land on a 403.
+        user = self.request.user
+        can_view_sale = user.has_perm('sales.view_saleattributes')
+        can_view_delivery = user.has_perm('deliveries.view_deliveryattributes')
+        can_view_revision = user.has_perm('revisions.view_revisionattributes')
+
         events = [
             {
                 'date': item.sale.time_of_sale,
+                'url': reverse('sale_details', args=[item.sale_id]) if can_view_sale else '',
                 'event_type': 'Sale',
                 'quantity_change': -item.sale_quantity,
                 'unit_price': item.price_at_sale,
@@ -535,6 +544,7 @@ class ProductHistoryView(LoginRequiredMixin, StaffPermissionRequiredMixin, Detai
         ] + [
             {
                 'date': item.delivery.time_of_delivery,
+                'url': reverse('delivery_details', args=[item.delivery_id]) if can_view_delivery else '',
                 # `delivery_quantity` is always stored positive (the clerk
                 # never types a negative number, see DeliveryItems.save())
                 # -- write-off/scrap rows need both their label and their
@@ -558,6 +568,7 @@ class ProductHistoryView(LoginRequiredMixin, StaffPermissionRequiredMixin, Detai
         ] + [
             {
                 'date': item.revision.completed_at,
+                'url': reverse('revision_view', args=[item.revision_id]) if can_view_revision else '',
                 'event_type': 'Revised',
                 'quantity_change': item.applied_change,
                 'unit_price': item.price_at_revision,
@@ -569,6 +580,9 @@ class ProductHistoryView(LoginRequiredMixin, StaffPermissionRequiredMixin, Detai
             {
                 'date': item.original_delivery_time,
                 'event_type': 'Delivery (removed)',
+                # The removal record doesn't keep which delivery it came
+                # from, so there is nothing to link to.
+                'url': '',
                 # Shows the amount that WAS delivered, not its current
                 # (zero) net effect -- the point of this row is "this
                 # happened, then got undone", not "nothing happened".
@@ -593,6 +607,7 @@ class ProductHistoryView(LoginRequiredMixin, StaffPermissionRequiredMixin, Detai
                 'unit_price': float(event['unit_price']) if event['unit_price'] is not None else None,
                 'supplier': str(event['supplier']) if event['supplier'] else '',
                 'cashier': str(event['cashier']) if event['cashier'] else '',
+                'view_url': event['url'],
             }
             for event in events
         ]
