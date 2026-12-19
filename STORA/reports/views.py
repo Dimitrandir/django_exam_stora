@@ -21,7 +21,7 @@ from STORA.reports.ai_service import AIReportsNotConfigured, rerun_stored_query,
 from STORA.reports.forms import ExpiringPeriodForm, ReportPeriodForm, StockAsOfDateForm
 from STORA.reports.models import AIReport
 from STORA.reports.services import stock_as_of, stock_movement_totals
-from STORA.sales.models import SaleAttributes, SaleItems, RefundItems
+from STORA.sales.models import RefundAttributes, RefundItems, SaleAttributes, SaleItems
 
 
 def product_history_url(user, product, start_date, end_date):
@@ -111,33 +111,38 @@ class SalesReportView(StaffPermissionRequiredMixin, ReportsBaseView):
         sales = list(sales.order_by('-time_of_sale'))
         sale_ids = [sale.pk for sale in sales]
 
+        # A refund counts on the day it was MADE, not on the original
+        # sale's day -- same as the fiscal device's Z report (the money
+        # left the till today). So a report for the sale's own day shows
+        # the sale as it was then, and a refund made inside the period is
+        # its own negative row below; the bottom sum is the period's real
+        # turnover.
+        #
         # Two separate grouped queries, not one .annotate() summing both
         # `items__sale_quantity` and `refunds__items__refund_quantity` at
         # once -- combining two different reverse-FK paths in a single
         # annotate() joins items x refund-items and inflates both sums.
-        # Same "aggregate separately, merge in Python" pattern as
-        # recent_qty_by_product in sales/views.py.
         item_qty_by_sale = dict(
             SaleItems.objects.filter(sale_id__in=sale_ids)
             .values('sale_id').annotate(total=Sum('sale_quantity')).values_list('sale_id', 'total')
         )
-        refunds_by_sale = {
-            row['refund__original_sale_id']: row
-            for row in (
-                RefundItems.objects.filter(refund__original_sale_id__in=sale_ids)
-                .values('refund__original_sale_id')
-                .annotate(total_qty=Sum('refund_quantity'), total_amount=Sum('total_price_row'))
+        # Refund status "as of the end of the period": a refund made after
+        # it hadn't happened yet when that period closed.
+        refunded_qty_by_sale = dict(
+            RefundItems.objects.filter(
+                refund__original_sale_id__in=sale_ids, refund__time_of_refund__date__lte=end_date,
             )
+            .values('refund__original_sale_id').annotate(total=Sum('refund_quantity'))
+            .values_list('refund__original_sale_id', 'total')
+        )
+        status_labels = {
+            'Not': _('Not refunded'), 'Fully': _('Fully refunded'), 'Partial': _('Partially refunded'),
         }
 
         sales_data = []
         for sale in sales:
             item_qty = item_qty_by_sale.get(sale.pk) or Decimal('0')
-            refund_row = refunds_by_sale.get(sale.pk) or {}
-            refunded_qty = refund_row.get('total_qty') or Decimal('0')
-            # Money handed back on this sale (any refund against it, whenever
-            # it happened) -- Net Amount is what the sale really brought in.
-            refunded_amount = refund_row.get('total_amount') or Decimal('0')
+            refunded_qty = refunded_qty_by_sale.get(sale.pk) or Decimal('0')
             if refunded_qty <= 0:
                 refund_status = 'Not'
             elif item_qty and refunded_qty >= item_qty:
@@ -147,7 +152,10 @@ class SalesReportView(StaffPermissionRequiredMixin, ReportsBaseView):
 
             local_time = timezone.localtime(sale.time_of_sale)
             sales_data.append({
+                'kind': 'sale',
+                'kind_label': _('Sale'),
                 'id': sale.pk,
+                'original_sale_id': None,
                 'date': format_date(local_time),
                 'time': local_time.strftime('%H:%M'),
                 'cashier': str(sale.cashier),
@@ -159,16 +167,47 @@ class SalesReportView(StaffPermissionRequiredMixin, ReportsBaseView):
                 'payment_method_label': sale.get_payment_method_display() if sale.payment_method else '—',
                 'item_qty': float(item_qty),
                 'total_amount': float(sale.total_amount or 0),
-                'refunded_amount': float(refunded_amount),
-                'net_amount': float((sale.total_amount or Decimal('0')) - refunded_amount),
                 'refund_status': refund_status,
                 # Translated label for the grid (refund_status stays the
                 # code the cell colour keys off).
-                'refund_status_label': {
-                    'Not': _('Not refunded'), 'Fully': _('Fully refunded'), 'Partial': _('Partially refunded'),
-                }[refund_status],
+                'refund_status_label': status_labels[refund_status],
                 'view_url': reverse('sale_details', args=[sale.pk]),
             })
+
+        refunds = list(
+            RefundAttributes.objects.filter(time_of_refund__date__range=(start_date, end_date))
+            .select_related('cashier', 'original_sale')
+            .order_by('-time_of_refund')
+        )
+        refund_qty = dict(
+            RefundItems.objects.filter(refund_id__in=[r.pk for r in refunds])
+            .values('refund_id').annotate(total=Sum('refund_quantity')).values_list('refund_id', 'total')
+        )
+        for refund in refunds:
+            local_time = timezone.localtime(refund.time_of_refund)
+            original = refund.original_sale
+            sales_data.append({
+                'kind': 'refund',
+                'kind_label': _('Refund'),
+                'id': refund.pk,
+                'original_sale_id': original.pk,
+                'date': format_date(local_time),
+                'time': local_time.strftime('%H:%M'),
+                'cashier': str(refund.cashier),
+                # The money goes back the way it was paid.
+                'payment_method': original.payment_method or '',
+                'payment_method_label': original.get_payment_method_display() if original.payment_method else '—',
+                'item_qty': -float(refund_qty.get(refund.pk) or 0),
+                'total_amount': -float(refund.total_amount or 0),
+                'refund_status': '',
+                'refund_status_label': '',
+                'view_url': reverse('refund_details', args=[refund.pk]),
+            })
+
+        # Newest first across both kinds (dd.mm.yyyy doesn't sort as text).
+        sales_data.sort(
+            key=lambda row: (row['date'][6:], row['date'][3:5], row['date'][:2], row['time']), reverse=True,
+        )
 
         context = {
             'form': form,
@@ -461,31 +500,35 @@ class SalesQuantityReportView(StaffPermissionRequiredMixin, ReportsBaseView):
                 .annotate(total_qty=Sum('sale_quantity'), total_amount=Sum('total_price_row'))
             )
         }
-        # Refunds are subtracted from the sale they belong to -- i.e. by the
-        # ORIGINAL sale's date, same as the Sales report's per-sale Net
-        # Amount, so the two reports agree for the same period. Aggregated
+        # Refunds count in the period they were MADE (not by the original
+        # sale's date) -- same as the Sales report and the fiscal Z report,
+        # so the two reports agree for the same period. Aggregated
         # separately (not in the same annotate() as the sales above) for the
         # same join-inflation reason as SalesReportView.
         refunds_by_product = {
             row['original_item__sale_item_id']: row
             for row in (
                 RefundItems.objects
-                .filter(original_item__sale__time_of_sale__date__range=(start_date, end_date))
+                .filter(refund__time_of_refund__date__range=(start_date, end_date))
                 .values('original_item__sale_item_id')
                 .annotate(total_qty=Sum('refund_quantity'), total_amount=Sum('total_price_row'))
             )
         }
 
-        products = Product.objects.filter(pk__in=totals_by_product.keys()).select_related('category')
+        # A product refunded in the period but not sold in it still gets a
+        # (negative) row -- its refund is part of this period's turnover.
+        products = Product.objects.filter(
+            pk__in=set(totals_by_product) | set(refunds_by_product),
+        ).select_related('category')
         product_attributes = list(ProductAttribute.objects.all())
 
         sales_quantity_data = []
         for product in products:
-            sold = totals_by_product[product.pk]
+            sold = totals_by_product.get(product.pk, {})
             refunded = refunds_by_product.get(product.pk, {})
-            sold_qty = sold['total_qty'] or Decimal('0')
+            sold_qty = sold.get('total_qty') or Decimal('0')
             refunded_qty = refunded.get('total_qty') or Decimal('0')
-            sold_amount = sold['total_amount'] or Decimal('0')
+            sold_amount = sold.get('total_amount') or Decimal('0')
             refunded_amount = refunded.get('total_amount') or Decimal('0')
             sales_quantity_data.append({
                 'code': product.internal_code,

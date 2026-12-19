@@ -316,35 +316,67 @@ class SalesReportViewTests(TestCase):
 
     def test_sale_appears_with_correct_item_qty_and_not_refunded_status(self):
         response = self._get()
-        row = next(r for r in response.context['sales_data'] if r['id'] == self.sale.pk)
+        row = next(r for r in response.context['sales_data'] if r['kind'] == 'sale' and r['id'] == self.sale.pk)
         self.assertEqual(row['item_qty'], 3.0)
         self.assertEqual(row['total_amount'], 15.0)
         self.assertEqual(row['refund_status'], 'Not')
         self.assertEqual(row['cashier'], str(self.cashier))
 
-    def test_partial_refund_shows_partial_status(self):
+    def _refund(self, qty, days_ago=0):
         refund = RefundAttributes.objects.create(
             original_sale=self.sale, cashier=self.cashier, reason=RefundAttributes.RETURN_COMPLAINT,
         )
         RefundItems.objects.create(
-            refund=refund, original_item=self.item, refund_quantity=Decimal('1.000'), price_at_refund=Decimal('5.00'),
+            refund=refund, original_item=self.item, refund_quantity=Decimal(qty), price_at_refund=Decimal('5.00'),
         )
+        refund.recalculate_total()
+        if days_ago:
+            RefundAttributes.objects.filter(pk=refund.pk).update(
+                time_of_refund=timezone.now() - timezone.timedelta(days=days_ago),
+            )
+        return refund
+
+    def _row(self, response, kind, pk):
+        return next(r for r in response.context['sales_data'] if r['kind'] == kind and r['id'] == pk)
+
+    def test_partial_refund_shows_partial_status_and_its_own_negative_row(self):
+        refund = self._refund('1.000')
         response = self._get()
-        row = next(r for r in response.context['sales_data'] if r['id'] == self.sale.pk)
-        self.assertEqual(row['refund_status'], 'Partial')
-        self.assertEqual(row['refunded_amount'], 5.0)
-        self.assertEqual(row['net_amount'], row['total_amount'] - 5.0)
+        sale_row = self._row(response, 'sale', self.sale.pk)
+        self.assertEqual(sale_row['refund_status'], 'Partial')
+        # The sale itself keeps its full amount -- the refund is its own row.
+        self.assertEqual(sale_row['total_amount'], 15.0)
+        refund_row = self._row(response, 'refund', refund.pk)
+        self.assertEqual(refund_row['total_amount'], -5.0)
+        self.assertEqual(refund_row['item_qty'], -1.0)
+        self.assertEqual(refund_row['original_sale_id'], self.sale.pk)
+        self.assertEqual(refund_row['view_url'], reverse('refund_details', args=[refund.pk]))
+        self.assertEqual(sum(r['total_amount'] for r in response.context['sales_data']), 10.0)
 
     def test_full_refund_shows_fully_status(self):
-        refund = RefundAttributes.objects.create(
-            original_sale=self.sale, cashier=self.cashier, reason=RefundAttributes.RETURN_COMPLAINT,
-        )
-        RefundItems.objects.create(
-            refund=refund, original_item=self.item, refund_quantity=Decimal('3.000'), price_at_refund=Decimal('5.00'),
-        )
+        self._refund('3.000')
         response = self._get()
-        row = next(r for r in response.context['sales_data'] if r['id'] == self.sale.pk)
-        self.assertEqual(row['refund_status'], 'Fully')
+        self.assertEqual(self._row(response, 'sale', self.sale.pk)['refund_status'], 'Fully')
+
+    def test_refund_counts_on_the_day_it_was_made_not_on_the_sale_day(self):
+        # Sale 10 days ago, refunded today -- like the fiscal Z report.
+        SaleAttributes.objects.filter(pk=self.sale.pk).update(
+            time_of_sale=timezone.now() - timezone.timedelta(days=10),
+        )
+        refund = self._refund('3.000')
+        sale_day = timezone.localdate() - timezone.timedelta(days=10)
+
+        # The sale's own day: the sale in full, no refund yet.
+        response = self._get(start_date=sale_day.isoformat(), end_date=sale_day.isoformat())
+        rows = response.context['sales_data']
+        self.assertEqual([r['kind'] for r in rows], ['sale'])
+        self.assertEqual(rows[0]['refund_status'], 'Not')
+        self.assertEqual(rows[0]['total_amount'], 15.0)
+
+        # Today: only the refund, as a negative amount.
+        today = timezone.localdate().isoformat()
+        rows = self._get(start_date=today, end_date=today).context['sales_data']
+        self.assertEqual([(r['kind'], r['id'], r['total_amount']) for r in rows], [('refund', refund.pk, -15.0)])
 
     def test_filters_out_sales_outside_period(self):
         old_sale = SaleAttributes.objects.create(cashier=self.cashier)
@@ -1106,6 +1138,32 @@ class SalesQuantityReportViewTests(TestCase):
         self.assertEqual(row['refunded_qty'], 1.0)
         self.assertEqual(row['net_quantity'], 2.0)
         self.assertEqual(row['total_amount'], 14.0)
+
+    def test_refund_counts_in_the_period_it_was_made(self):
+        # Sold 20 days ago (outside the default 7-day period), refunded today.
+        SaleAttributes.objects.filter(pk=self.sale.pk).update(
+            time_of_sale=timezone.now() - timezone.timedelta(days=20),
+        )
+        refund = RefundAttributes.objects.create(
+            original_sale=self.sale, cashier=self.manager, reason=RefundAttributes.RETURN_COMPLAINT,
+        )
+        RefundItems.objects.create(
+            refund=refund, original_item=self.sale.items.get(), refund_quantity=Decimal('1.000'),
+            price_at_refund=Decimal('7.00'),
+        )
+        row = next(r for r in self._get().context['sales_quantity_data'] if r['code'] == self.product.internal_code)
+        self.assertEqual(row['quantity_sold'], 0.0)
+        self.assertEqual(row['net_quantity'], -1.0)
+        self.assertEqual(row['total_amount'], -7.0)
+
+        # The sale's own day: sold 3, nothing refunded yet.
+        sale_day = (timezone.localdate() - timezone.timedelta(days=20)).isoformat()
+        row = next(
+            r for r in self._get(start_date=sale_day, end_date=sale_day).context['sales_quantity_data']
+            if r['code'] == self.product.internal_code
+        )
+        self.assertEqual(row['refunded_qty'], 0.0)
+        self.assertEqual(row['total_amount'], 21.0)
 
     def test_product_with_no_sales_in_period_not_listed(self):
         other = Product.objects.create(internal_code='SQ002', name='Butter', sell_price=Decimal('3.00'))

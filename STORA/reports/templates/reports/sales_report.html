@@ -14,7 +14,7 @@
 <section class="reports-sales">
     <header class="page-header mb-4">
         <h1 class="h2 mb-1">{% translate "Sales Report" %}</h1>
-        <p class="text-muted mb-0">{% translate "Browse and filter every sale for the selected period." %}</p>
+        <p class="text-muted mb-0">{% translate "Every sale and refund in the selected period. A refund counts on the day it was made, like on the Z report." %}</p>
     </header>
 
     {% if form.errors %}
@@ -37,14 +37,14 @@
 
     <section class="report-page__table-section">
         <header class="report-page__section-header">
-            <h2>{% translate "Sales in Period" %}</h2>
+            <h2>{% translate "Sales and Refunds in Period" %}</h2>
         </header>
 
         {{ sales_data|json_script:"sales-table-data" }}
         <div id="sales-table-card" class="data-table-card data-table-card--links tabulator-classic">
             <div id="sales-table" class="tabulator-classic"></div>
         </div>
-        <p class="text-muted small mt-2 mb-0">{% translate "Click a row to open that sale." %}</p>
+        <p class="text-muted small mt-2 mb-0">{% translate "Click a row to open that sale or refund." %}</p>
     </section>
 </section>
 {% endblock %}
@@ -67,6 +67,13 @@ document.addEventListener('DOMContentLoaded', function () {
         return cls ? '<span class="' + cls + '">' + v + '</span>' : v;
     }
 
+    // A refund row counts on the day it was made, as a negative amount --
+    // red so it isn't mistaken for a sale.
+    function kindFormatter(cell) {
+        var v = cell.getValue();
+        return cell.getData().kind === 'refund' ? '<span class="sales-report__refund-kind">' + v + '</span>' : v;
+    }
+
     var table = initExcelStyleTable('#sales-table', 'sales-table-data', [
         {
             // field: 'id' (not just formatter: 'rownum' alone) -- rownum's
@@ -81,7 +88,9 @@ document.addEventListener('DOMContentLoaded', function () {
             title: '#', field: 'id', formatter: 'rownum', width: 50, hozAlign: 'center',
             headerFilter: false, hideable: false,
         },
+        {title: '{% translate "Type" %}', field: 'kind_label', width: 100, formatter: kindFormatter},
         {title: '{% translate "ID" %}', field: 'id', width: 80, bottomCalc: 'count'},
+        {title: '{% translate "For Sale" %}', field: 'original_sale_id', width: 100},
         {title: '{% translate "Date" %}', field: 'date', width: 110},
         {title: '{% translate "Time" %}', field: 'time', width: 90},
         {title: '{% translate "Cashier" %}', field: 'cashier', width: 180},
@@ -89,14 +98,6 @@ document.addEventListener('DOMContentLoaded', function () {
         {title: '{% translate "Items" %}', field: 'item_qty', width: 90, hozAlign: 'right'},
         {
             title: '{% translate "Total Amount" %}', field: 'total_amount', width: 140, hozAlign: 'right',
-            formatter: moneyFormatter, bottomCalc: 'sum', bottomCalcFormatter: moneyFormatter,
-        },
-        {
-            title: '{% translate "Refunded" %}', field: 'refunded_amount', width: 120, hozAlign: 'right',
-            formatter: moneyFormatter, bottomCalc: 'sum', bottomCalcFormatter: moneyFormatter,
-        },
-        {
-            title: '{% translate "Net Amount" %}', field: 'net_amount', width: 140, hozAlign: 'right',
             formatter: moneyFormatter, bottomCalc: 'sum', bottomCalcFormatter: moneyFormatter,
         },
         {title: '{% translate "Refund Status" %}', field: 'refund_status_label', width: 150, formatter: refundStatusFormatter},

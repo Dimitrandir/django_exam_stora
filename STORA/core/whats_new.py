@@ -18,6 +18,14 @@ RECENT_DAYS = 7
 
 WHATS_NEW = [
     {
+        'date': date(2026, 12, 19),
+        'points': [
+            _('Sales report: a refund now counts on the day it was made, as its own negative row, like on the Z '
+              'report. The report for the day of the sale shows the sale as it was then.'),
+            _('Sales Quantity report: refunds are also counted in the period they were made.'),
+        ],
+    },
+    {
         'date': date(2026, 12, 16),
         'points': [
             _('Dates are now shown everywhere as day.month.year (16.12.2026). Tables still sort them by date.'),
